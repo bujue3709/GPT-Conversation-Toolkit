@@ -10,6 +10,7 @@ Current version: `v1.4.9`
 
 ## What's New in v1.4.9 (2026-12-23)
 
+- **Simplified control panel.** The status now sits below the title in place of the subtitle. The language selector moved to Settings. A single rotating link in the footer opens the GitHub project page.
 - **Hide the floating GPT button.** In **Settings**, check **Hide the floating GPT button** and save to hide both the control panel and the button. The option is off by default, and your choice persists across reloads.
 - **Open the control panel directly from your browser.** On a ChatGPT tab, click **ChatGPT Conversation Toolkit** in the **Extensions** menu or click the pinned extension icon. If you enabled the hide option, collapsing the panel hides the button again.
 - **Consistent colors in light and dark themes.** The floating GPT button now uses the control panel’s green accent. It turns dark green on hover, as do the primary buttons for search, export, and the prompt library.
