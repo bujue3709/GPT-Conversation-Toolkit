@@ -6,12 +6,12 @@ A browser extension for `ChatGPT Web` focused on full-session export, in-page se
 
 Current active maintainer: `bujue3709` (primary / sole active maintainer)
 
-Current version: `v1.4.8`
+Current version: `v1.4.9`
 
-## What's New in v1.4.8 (2026-12-23)
+## What's New in v1.4.9 (2026-12-23)
 
-- Fixed an invisible “Hide the floating GPT button” checkbox.
-- Open the control panel on ChatGPT from the browser’s Extensions menu or the pinned extension icon.
+- Fixed low-contrast hover text on Save and export retry buttons. Search, export, and prompt library actions now share the same hover style.
+- The floating GPT button now uses the control panel’s green accent in both light and dark themes.
 
 ## ChatGPT Virtualized List Impact (Important)
 

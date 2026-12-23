@@ -172,6 +172,40 @@ const conversation = {
       const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       await openToolkitPanel(tab);
     });
+    const checkAccent = async (button, label = button) => {
+      const background = () => button.evaluate(el => getComputedStyle(el).backgroundColor);
+      const settle = () => button.evaluate(async el => {
+        getComputedStyle(el).backgroundColor;
+        await Promise.all(el.getAnimations().map(animation => animation.finished));
+      });
+      await page.mouse.move(1, 1);
+      await button.waitFor();
+      await settle();
+      assert.equal(await background(), "rgb(16, 163, 127)", button.toString());
+      await button.hover();
+      await settle();
+      assert.equal(await background(), "rgb(8, 118, 92)", button.toString());
+      assert.equal(await label.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+    };
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      await page.locator(`#chatgpt-conversation-toolkit[data-toolkit-theme="${theme}"]`).waitFor();
+      await checkAccent(toolbar.locator('[data-action="export"]'));
+      await checkAccent(toolbar.locator('[data-action="search"]'));
+      await toolbar.locator('[data-action="settings"]').click();
+      await checkAccent(saveSettings);
+      await saveSettings.screenshot({ path: path.join(output, `save-hover-${theme}.png`) });
+      await page.locator('button[data-settings-action="close"]').click();
+      await toolbar.locator('[data-action="prompt-library"]').click();
+      await checkAccent(page.locator('[data-prompt-action="add"]'));
+      await checkAccent(page.locator('[data-prompt-action="export"]'));
+      await page.locator('button[data-prompt-action="close"]').click();
+      await toolbar.locator('[data-action="minimize"]').click();
+      await checkAccent(icon, icon.locator(".chatgpt-toolkit-minimized-mark"));
+      await page.mouse.move(1, 1);
+      await icon.screenshot({ path: path.join(output, `icon-${theme}.png`) });
+      await icon.click();
+    }
     // Simulate page styles that strip native checkbox rendering.
     await page.addStyleTag({ content: 'input[type=checkbox] { appearance: none; width: 0; height: 0; margin: 0; }' });
     await toolbar.locator('[data-action="settings"]').click();
@@ -297,6 +331,8 @@ const conversation = {
     assert.deepEqual(highlightRegression, { ranges: 1, unchanged: true, records: 0, refreshed: 1 });
     await page.locator('[data-action="export"]').click();
     await page.locator("[data-export-selection-export-button]").waitFor();
+    await checkAccent(page.locator("[data-export-selection-export-button]"));
+    await page.mouse.move(1, 1);
     await page.locator(".chatgpt-toolkit-export-panel").screenshot({ path: path.join(output, "export-dialog.png") });
     // Images present: default export still downloads the selected standalone format.
     for (const format of ["md", "json", "txt"]) {
