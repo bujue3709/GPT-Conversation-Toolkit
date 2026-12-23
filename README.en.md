@@ -10,8 +10,10 @@ Current version: `v1.4.9`
 
 ## What's New in v1.4.9 (2026-12-23)
 
-- Fixed low-contrast hover text on Save and export retry buttons. Search, export, and prompt library actions now share the same hover style.
-- The floating GPT button now uses the control panel’s green accent in both light and dark themes.
+- **Hide the floating GPT button.** In **Settings**, check **Hide the floating GPT button** and save to hide both the control panel and the button. The option is off by default, and your choice persists across reloads.
+- **Open the control panel directly from your browser.** On a ChatGPT tab, click **ChatGPT Conversation Toolkit** in the **Extensions** menu or click the pinned extension icon. If you enabled the hide option, collapsing the panel hides the button again.
+- **Consistent colors in light and dark themes.** The floating GPT button now uses the control panel’s green accent. It turns dark green on hover, as do the primary buttons for search, export, and the prompt library.
+- Fixed an invisible **Hide the floating GPT button** checkbox and low-contrast text when hovering over **Save** or **Retry** after an export error.
 
 ## ChatGPT Virtualized List Impact (Important)
 
