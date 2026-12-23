@@ -1,8 +1,7 @@
 /*
  * ChatGPT Conversation Toolkit - Toolbar and drag behavior
  */
-const TOOLKIT_REPO_URL = "https://github.com/bujue3709/chatgpt-Long-conversation-optimization";
-const TOOLKIT_FEEDBACK_URL = `${TOOLKIT_REPO_URL}/issues/new`;
+const TOOLKIT_REPO_URL = "https://github.com/bujue3709/GPT-Conversation-Toolkit";
 
 const getSnappedFloatingButtonPlacement = (left, top, width, height) => {
   const viewportWidth = window.innerWidth;
@@ -67,7 +66,7 @@ const ensureButtonVisible = (button) => {
   }
 };
 
-const getToolbarLanguageOptionsMarkup = () => {
+const getLanguageOptionsMarkup = () => {
   const selectedPreference = getLanguagePreference();
   const options = [
     {
@@ -100,12 +99,6 @@ const refreshMinimizedButtonLocalization = () => {
   button.setAttribute("aria-label", t("toolbar.expandAria"));
 };
 
-const buildToolbarTickerMarkup = (text) =>
-  `<span class="chatgpt-toolkit-cta-track" aria-hidden="true">
-    <span class="chatgpt-toolkit-cta-line">${text}</span>
-    <span class="chatgpt-toolkit-cta-line">${text}</span>
-  </span>`;
-
 const refreshToolbarLocalization = () => {
   const toolbar = document.getElementById(TOOLKIT_ID);
   if (!(toolbar instanceof HTMLElement)) {
@@ -118,27 +111,10 @@ const refreshToolbarLocalization = () => {
     title.textContent = t("toolbar.title");
   }
 
-  const subtitle = toolbar.querySelector(".chatgpt-toolkit-subtitle");
-  if (subtitle instanceof HTMLElement) {
-    subtitle.textContent = t("toolbar.subtitle");
-  }
-
   const minimizeButton = toolbar.querySelector('[data-action="minimize"]');
   if (minimizeButton instanceof HTMLButtonElement) {
     minimizeButton.textContent = t("toolbar.minimize");
     minimizeButton.setAttribute("aria-label", t("toolbar.minimizeAria"));
-  }
-
-  const languageLabel = toolbar.querySelector(".chatgpt-toolkit-language-label");
-  if (languageLabel instanceof HTMLElement) {
-    languageLabel.textContent = t("language.label");
-  }
-
-  const languageSelect = toolbar.querySelector("#chatgpt-toolkit-language-select");
-  if (languageSelect instanceof HTMLSelectElement) {
-    languageSelect.innerHTML = getToolbarLanguageOptionsMarkup();
-    languageSelect.value = getLanguagePreference();
-    languageSelect.setAttribute("aria-label", t("language.label"));
   }
 
   const exportButton = toolbar.querySelector('[data-action="export"]');
@@ -179,24 +155,11 @@ const refreshToolbarLocalization = () => {
     nextButton.title = t("toolbar.searchNextTitle");
   }
 
-  const starButton = toolbar.querySelector('[data-action="open-star-project"]');
-  if (starButton instanceof HTMLButtonElement) {
-    starButton.title = t("toolbar.starProjectAria");
-    starButton.setAttribute("aria-label", t("toolbar.starProjectAria"));
-    const viewport = starButton.querySelector(".chatgpt-toolkit-cta-viewport");
-    if (viewport instanceof HTMLElement) {
-      viewport.innerHTML = buildToolbarTickerMarkup(t("toolbar.starProject"));
-    }
-  }
-
-  const feedbackButton = toolbar.querySelector('[data-action="open-feedback"]');
-  if (feedbackButton instanceof HTMLButtonElement) {
-    feedbackButton.title = t("toolbar.feedbackAria");
-    feedbackButton.setAttribute("aria-label", t("toolbar.feedbackAria"));
-    const viewport = feedbackButton.querySelector(".chatgpt-toolkit-cta-viewport");
-    if (viewport instanceof HTMLElement) {
-      viewport.innerHTML = buildToolbarTickerMarkup(t("toolbar.feedback"));
-    }
+  const project = toolbar.querySelector(".chatgpt-toolkit-cta-btn");
+  project.title = t("toolbar.projectAria");
+  project.setAttribute("aria-label", project.title);
+  for (const line of project.querySelectorAll("[data-message]")) {
+    line.textContent = t(line.dataset.message);
   }
 
   refreshStatusLocalization();
@@ -214,18 +177,8 @@ const buildToolbar = () => {
       <button type="button" class="chatgpt-toolkit-minimize" data-action="minimize" aria-label="${tHtml("toolbar.minimizeAria")}">
         ${tHtml("toolbar.minimize")}
       </button>
-      <div class="chatgpt-toolkit-header-meta">
-        <div class="chatgpt-toolkit-context">
-          <span class="chatgpt-toolkit-subtitle">${tHtml("toolbar.subtitle")}</span>
-        </div>
-        <label class="chatgpt-toolkit-language" for="chatgpt-toolkit-language-select">
-          <span class="chatgpt-toolkit-language-label">${tHtml("language.label")}</span>
-          <select id="chatgpt-toolkit-language-select" class="chatgpt-toolkit-language-select" aria-label="${tHtml("language.label")}">
-            ${getToolbarLanguageOptionsMarkup()}
-          </select>
-        </label>
-      </div>
     </div>
+    <p id="${STATUS_ID}" class="chatgpt-toolkit-status" role="status" data-tone="info">${tHtml("toolbar.ready")}</p>
     <div class="chatgpt-toolkit-actions">
       <button type="button" class="chatgpt-toolkit-button primary" data-action="export">
         ${tHtml("toolbar.export")}
@@ -251,19 +204,15 @@ const buildToolbar = () => {
         <button type="button" id="chatgpt-toolkit-search-next" class="chatgpt-toolkit-nav-btn" data-action="search-next" disabled title="${tHtml("toolbar.searchNextTitle")}">${tHtml("toolbar.searchNext")}</button>
       </div>
     </div>
-    <p id="${STATUS_ID}" class="chatgpt-toolkit-status" data-tone="info">${tHtml("toolbar.ready")}</p>
-    <div class="chatgpt-toolkit-cta-row" aria-label="Project actions">
-      <button type="button" class="chatgpt-toolkit-cta-btn is-accent" data-action="open-star-project" title="${tHtml("toolbar.starProjectAria")}" aria-label="${tHtml("toolbar.starProjectAria")}">
-        <span class="chatgpt-toolkit-cta-viewport">
-          ${buildToolbarTickerMarkup(t("toolbar.starProject"))}
+    <a class="chatgpt-toolkit-cta-btn" href="${TOOLKIT_REPO_URL}" target="_blank" rel="noopener noreferrer">
+      <span class="chatgpt-toolkit-cta-viewport" aria-hidden="true">
+        <span class="chatgpt-toolkit-cta-track">
+          <span class="chatgpt-toolkit-cta-line" data-message="toolbar.starProject"></span>
+          <span class="chatgpt-toolkit-cta-line" data-message="toolbar.feedback"></span>
+          <span class="chatgpt-toolkit-cta-line" data-message="toolbar.starProject"></span>
         </span>
-      </button>
-      <button type="button" class="chatgpt-toolkit-cta-btn" data-action="open-feedback" title="${tHtml("toolbar.feedbackAria")}" aria-label="${tHtml("toolbar.feedbackAria")}">
-        <span class="chatgpt-toolkit-cta-viewport">
-          ${buildToolbarTickerMarkup(t("toolbar.feedback"))}
-        </span>
-      </button>
-    </div>
+      </span>
+    </a>
   `;
 
   container.addEventListener("click", (event) => {
@@ -289,8 +238,6 @@ const buildToolbar = () => {
       "prompt-library": () => void openPromptModal(),
       "timeline-toggle": () => toggleTimelineVisibility(),
       settings: () => openSettingsModal(),
-      "open-star-project": () => openToolkitLink(TOOLKIT_REPO_URL),
-      "open-feedback": () => openToolkitLink(TOOLKIT_FEEDBACK_URL),
       search: () => {
         const input = document.getElementById('chatgpt-toolkit-search-input');
         if (input) performSearch(input.value);
@@ -309,14 +256,6 @@ const buildToolbar = () => {
     if (target.id === 'chatgpt-toolkit-search-input' && event.key === 'Enter') {
       performSearch(target.value);
     }
-  });
-
-  container.addEventListener("change", (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLSelectElement) || target.id !== "chatgpt-toolkit-language-select") {
-      return;
-    }
-    setLanguagePreference(target.value, { persist: true, refresh: true });
   });
 
   return container;
@@ -597,13 +536,6 @@ const attachToolbar = () => {
   syncToolkitTheme();
 };
 
-const openToolkitLink = (url) => {
-  if (!url) {
-    return;
-  }
-  window.open(url, "_blank", "noopener,noreferrer");
-};
-
 const SETTINGS_MODAL_ID = "chatgpt-toolkit-settings-modal";
 const SETTINGS_INPUT_IDS = Object.freeze({
   hideToolbarIcon: "toolkit-setting-hideToolbarIcon",
@@ -676,6 +608,12 @@ const renderSettingsModal = (modal, draftConfig = null) => {
           <p class="chatgpt-toolkit-form-desc">${tHtml("settings.hideIconHint")}</p>
         </div>
         <div class="chatgpt-toolkit-form-group">
+          <label class="chatgpt-toolkit-form-label" for="chatgpt-toolkit-language-select">${tHtml("language.label")}</label>
+          <select id="chatgpt-toolkit-language-select" class="chatgpt-toolkit-input">
+            ${getLanguageOptionsMarkup()}
+          </select>
+        </div>
+        <div class="chatgpt-toolkit-form-group">
           <label class="chatgpt-toolkit-form-label" for="${SETTINGS_INPUT_IDS.exportFormat}">${tHtml("settings.exportFormat.label")}</label>
           <select id="${SETTINGS_INPUT_IDS.exportFormat}" class="chatgpt-toolkit-input">
             <option value="${TOOLKIT_EXPORT_FORMAT_JSON}"${config.exportFormat === TOOLKIT_EXPORT_FORMAT_JSON ? " selected" : ""}>
@@ -735,6 +673,11 @@ const renderSettingsModal = (modal, draftConfig = null) => {
       </div>
     </div>
   `;
+
+  modal.querySelector("#chatgpt-toolkit-language-select").addEventListener("change", (event) => {
+    setLanguagePreference(event.target.value);
+    modal.querySelector("#chatgpt-toolkit-language-select").focus();
+  });
 
   const saveBtn = modal.querySelector(".chatgpt-toolkit-settings-save");
   if (saveBtn instanceof HTMLButtonElement) {

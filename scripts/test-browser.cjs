@@ -206,6 +206,45 @@ const conversation = {
       await icon.screenshot({ path: path.join(output, `icon-${theme}.png`) });
       await icon.click();
     }
+    const project = toolbar.locator("a.chatgpt-toolkit-cta-btn");
+    const language = page.locator("#chatgpt-toolkit-settings-modal #chatgpt-toolkit-language-select");
+    assert.equal(await toolbar.locator(".chatgpt-toolkit-header + [role=status] + .chatgpt-toolkit-actions").count(), 1);
+    assert.equal(await toolbar.locator("select, .chatgpt-toolkit-subtitle").count(), 0);
+    assert.equal(await project.count(), 1);
+    const repo = "https://github.com/bujue3709/GPT-Conversation-Toolkit";
+    await context.route(repo, route => route.fulfill({ body: "Project home" }));
+    for (const [locale, theme] of [["en", "light"], ["zh-CN", "dark"]]) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      await toolbar.locator('[data-action="settings"]').click();
+      await hideIcon.check();
+      await language.selectOption(locale);
+      assert.equal(await hideIcon.isChecked(), true);
+      await language.screenshot({ path: path.join(output, `language-${locale}.png`) });
+      await page.locator('button[data-settings-action="close"]').click();
+      const track = project.locator(".chatgpt-toolkit-cta-track");
+      const lines = await track.locator("span").allTextContents();
+      assert.equal(lines[0], lines[2]);
+      assert.notEqual(lines[0], lines[1]);
+      for (const index of [0, 1]) {
+        const offset = await track.evaluate((el, i) => {
+          const [animation] = el.getAnimations();
+          animation.pause();
+          animation.currentTime = i * animation.effect.getTiming().duration / 2;
+          return el.children[i].getBoundingClientRect().top - el.parentElement.getBoundingClientRect().top;
+        }, index);
+        assert.ok(Math.abs(offset) < 1);
+        await toolbar.screenshot({ path: path.join(output, `panel-${locale}-${index}.png`) });
+      }
+    }
+    const opened = context.waitForEvent("page");
+    await project.click();
+    const projectPage = await opened;
+    await projectPage.waitForURL(repo);
+    await projectPage.close();
+    await context.unroute(repo);
+    await toolbar.locator('[data-action="settings"]').click();
+    await language.selectOption("auto");
+    await page.locator('button[data-settings-action="close"]').click();
     // Simulate page styles that strip native checkbox rendering.
     await page.addStyleTag({ content: 'input[type=checkbox] { appearance: none; width: 0; height: 0; margin: 0; }' });
     await toolbar.locator('[data-action="settings"]').click();

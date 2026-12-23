@@ -33,7 +33,6 @@ const I18N_MESSAGES = {
     "language.chinese": "Chinese (Simplified)",
 
     "toolbar.title": "ChatGPT Toolkit",
-    "toolbar.subtitle": "Long threads · Search · Export · Timeline",
     "toolbar.minimize": "Hide",
     "toolbar.minimizeAria": "Hide toolkit",
     "toolbar.expandAria": "Open ChatGPT Toolkit",
@@ -56,9 +55,8 @@ const I18N_MESSAGES = {
     "toolbar.collapseMemoryBadge": "Auto-optimize enabled",
     "toolbar.collapseMemoryHint": "This conversation will auto-optimize when reopened.",
     "toolbar.starProject": "Like it? Star the project ✨",
-    "toolbar.starProjectAria": "Open the GitHub repository and star the project",
+    "toolbar.projectAria": "Open the project on GitHub",
     "toolbar.feedback": "I have an optimization idea to share!",
-    "toolbar.feedbackAria": "Open the GitHub issue page to share an optimization suggestion",
 
     "status.collapseNoNeed": "There are not enough messages to optimize.",
     "status.collapseDone": "Optimized: hid {count} older messages.",
@@ -303,7 +301,6 @@ const I18N_MESSAGES = {
     "language.chinese": "简体中文",
 
     "toolbar.title": "ChatGPT 工具",
-    "toolbar.subtitle": "长会话 · 搜索 · 导出 · 时间线",
     "toolbar.minimize": "收起",
     "toolbar.minimizeAria": "收起工具",
     "toolbar.expandAria": "展开 ChatGPT 工具",
@@ -326,9 +323,8 @@ const I18N_MESSAGES = {
     "toolbar.collapseMemoryBadge": "本会话自动优化",
     "toolbar.collapseMemoryHint": "重新进入这个会话时，会自动执行长会话优化。",
     "toolbar.starProject": "觉得好用？给项目点亮✨",
-    "toolbar.starProjectAria": "打开 GitHub 项目主页并点亮 Star",
+    "toolbar.projectAria": "打开 GitHub 项目主页",
     "toolbar.feedback": "我有优化建议想提！",
-    "toolbar.feedbackAria": "打开 GitHub Issue 页面提交优化建议",
 
     "status.collapseNoNeed": "当前消息数量较少，无需优化。",
     "status.collapseDone": "已优化：隐藏 {count} 条旧消息。",

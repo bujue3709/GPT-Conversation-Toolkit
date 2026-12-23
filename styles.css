@@ -58,98 +58,6 @@
   letter-spacing: 0.01em;
 }
 
-#chatgpt-conversation-toolkit .chatgpt-toolkit-subtitle {
-  position: relative;
-  z-index: 1;
-  font-size: 10px;
-  line-height: 1.4;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #94a3b8;
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-memory-indicator {
-  display: inline-flex;
-  align-items: center;
-  min-height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  border: 1px solid rgba(16, 163, 127, 0.22);
-  background: rgba(16, 163, 127, 0.1);
-  color: #d1fae5;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-memory-indicator[hidden] {
-  display: none;
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-header-meta {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-context {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-language {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-language-label {
-  font-size: 11px;
-  line-height: 1;
-  color: #94a3b8;
-  white-space: nowrap;
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-language-select {
-  min-height: 28px;
-  max-width: 132px;
-  border: 1px solid rgba(71, 85, 105, 0.72);
-  border-radius: 999px;
-  padding: 0 10px;
-  background: rgba(15, 23, 42, 0.04);
-  color: #e2e8f0;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  outline: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  transition:
-    background-color var(--toolkit-transition-fast),
-    border-color var(--toolkit-transition-fast),
-    color var(--toolkit-transition-fast),
-    box-shadow var(--toolkit-transition-fast);
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-language-select:hover {
-  background: rgba(15, 23, 42, 0.08);
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-language-select:focus {
-  border-color: #10a37f;
-  box-shadow: 0 0 0 3px rgba(16, 163, 127, 0.14);
-}
-
 #chatgpt-conversation-toolkit .chatgpt-toolkit-minimize {
   position: absolute;
   top: 0;
@@ -228,7 +136,8 @@
   align-items: center;
   gap: 8px;
   min-height: 38px;
-  margin: 12px 0 8px;
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid rgba(71, 85, 105, 0.44);
@@ -268,15 +177,14 @@
   color: #8fa0b6;
 }
 
-#chatgpt-conversation-toolkit .chatgpt-toolkit-cta-row {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 8px;
-  margin-top: 10px;
-}
-
 #chatgpt-conversation-toolkit .chatgpt-toolkit-cta-btn {
+  position: relative;
+  display: grid;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  margin-top: 10px;
+  text-decoration: none;
   width: 100%;
   min-height: 32px;
   padding: 0 10px;
@@ -297,33 +205,26 @@
   border-color: rgba(16, 163, 127, 0.26);
 }
 
-#chatgpt-conversation-toolkit .chatgpt-toolkit-cta-btn.is-accent {
-  border-color: rgba(16, 163, 127, 0.28);
-}
-
 #chatgpt-conversation-toolkit .chatgpt-toolkit-cta-viewport {
   position: relative;
   display: block;
-  height: 14px;
+  min-width: 0;
+  height: 16px;
   overflow: hidden;
 }
 
 #chatgpt-conversation-toolkit .chatgpt-toolkit-cta-track {
   display: flex;
   flex-direction: column;
-  animation: chatgpt-toolkit-cta-scroll 4.8s ease-in-out infinite;
-}
-
-#chatgpt-conversation-toolkit .chatgpt-toolkit-cta-btn:hover .chatgpt-toolkit-cta-track {
-  animation-play-state: paused;
+  animation: chatgpt-toolkit-cta-scroll 7s ease-in-out infinite;
 }
 
 #chatgpt-conversation-toolkit .chatgpt-toolkit-cta-line {
   display: block;
-  height: 14px;
+  height: 16px;
   font-size: 11px;
   font-weight: 600;
-  line-height: 14px;
+  line-height: 16px;
   white-space: nowrap;
   text-align: left;
 }
@@ -525,17 +426,9 @@
 }
 
 @keyframes chatgpt-toolkit-cta-scroll {
-  0%,
-  38% {
-    transform: translateY(0);
-  }
-  50%,
-  88% {
-    transform: translateY(-14px);
-  }
-  100% {
-    transform: translateY(-14px);
-  }
+  0%, 43% { transform: translateY(0); }
+  50%, 93% { transform: translateY(-16px); }
+  100% { transform: translateY(-32px); }
 }
 
 .chatgpt-toolkit-timeline-target {
@@ -1372,8 +1265,6 @@
   box-shadow: var(--toolkit-shadow);
 }
 
-#chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-subtitle,
-#chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-language-label,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-search-result,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-status[data-tone="info"] {
   color: var(--toolkit-muted);
@@ -1382,7 +1273,6 @@
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-minimize,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-button,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-cta-btn,
-#chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-language-select,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-search-input,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-nav-btn,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-status,
@@ -1393,7 +1283,6 @@
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-minimize,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-button,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-cta-btn,
-#chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-language-select,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-nav-btn,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-search-result,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-status,
@@ -1404,7 +1293,6 @@
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-button,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-cta-btn,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-minimize,
-#chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-language-select,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-search-input,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-nav-btn,
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-search-result,
@@ -1420,7 +1308,7 @@
   background-color: var(--toolkit-button-hover);
 }
 
-#chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-cta-btn.is-accent {
+#chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-cta-btn {
   border-color: rgba(16, 163, 127, 0.28);
 }
 
@@ -1441,12 +1329,6 @@
 }
 
 #chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-search-input {
-  background: var(--toolkit-input-bg);
-  border-color: var(--toolkit-input-border);
-  color: var(--toolkit-text);
-}
-
-#chatgpt-conversation-toolkit[data-toolkit-theme] .chatgpt-toolkit-language-select {
   background: var(--toolkit-input-bg);
   border-color: var(--toolkit-input-border);
   color: var(--toolkit-text);
@@ -2085,6 +1967,7 @@ html[data-toolkit-folder-sorting="1"] .chatgpt-toolkit-folder-header[draggable="
   color: #ef4444;
 }
 
+#chatgpt-conversation-toolkit .chatgpt-toolkit-cta-btn:focus-visible,
 #chatgpt-conversation-toolkit button:focus-visible,
 #chatgpt-conversation-toolkit input:focus-visible,
 #chatgpt-conversation-toolkit select:focus-visible,

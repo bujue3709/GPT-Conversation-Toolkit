@@ -52,7 +52,7 @@ See [reliability notes](./docs/reliability.md) for diagnostics and validation bo
 - LaTeX formula copy: hover rendered formulas and copy LaTeX source in one click.
 - Timeline navigation: generate user-message timeline nodes from API conversation data, preview them, follow viewport activation, move the timeline panel around, and jump to far nodes.
 - Conversation folders: manage chat folders above the native “Your chats” list without replacing native conversation nodes.
-- Multilingual UI: currently supports Chinese and English, auto-detects the browser language, falls back to English when no match is available, and can be changed manually from the toolbar.
+- Multilingual UI: currently supports Chinese and English, auto-detects the browser language, falls back to English when no match is available, and can be changed manually in Settings.
 - Theme sync: the toolbar, timeline, prompt modal, export dialog, and folder UI follow ChatGPT light/dark appearance.
 - Draggable floating UI: the minimized toolbar button and timeline can both be dragged.
 
@@ -97,7 +97,6 @@ Available actions:
 - Show or hide the timeline
 - Search messages
 - Settings panel
-- Change language
 
 When collapsed, the toolbar becomes a floating button. The button can be dragged and snaps to the nearest edge when released.
 
@@ -109,10 +108,7 @@ When collapsed, the toolbar becomes a floating button. The button can be dragged
 
 After updating the extension, refresh any open ChatGPT tabs.
 
-The toolbar footer also includes two lightweight links:
-
-- `Like it? Star the project ✨`
-- `I have an optimization idea to share!`
+The current status appears below the toolbar title. The footer alternates between “Like it? Star the project ✨” and “I have an optimization idea to share!” Both messages open the GitHub project page in a new tab.
 
 ### Language Support
 
@@ -121,7 +117,7 @@ The toolbar footer also includes two lightweight links:
   - `English`
   - `简体中文`
 - If the browser language does not match a supported locale, the UI falls back to `English`.
-- The toolbar header includes a language switcher with:
+- Open **Settings → Language** to choose from:
   - `Browser default`
   - `English`
   - `简体中文`
