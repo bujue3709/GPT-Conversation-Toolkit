@@ -81,6 +81,7 @@ const FOLDER_ROOT_ATTR = "data-toolkit-folder-root";
 const state = {
   isCollapsed: false,
   isMinimized: false,
+  hideToolbarIcon: false,
   keepLatest: 20,
   collapsedNodes: [],
   conversationKey: null,
@@ -266,6 +267,7 @@ const normalizeToolkitConfigInteger = (value, fallback, limits) => {
 };
 
 const normalizeToolkitConfig = (config = {}) => ({
+  hideToolbarIcon: config.hideToolbarIcon === true,
   exportImages: config.exportImages === true,
   keepLatest: normalizeToolkitConfigInteger(
     config.keepLatest,
@@ -306,6 +308,7 @@ const normalizeToolkitConfig = (config = {}) => ({
 
 const applyToolkitConfig = (config = {}) => {
   const normalized = normalizeToolkitConfig(config);
+  state.hideToolbarIcon = normalized.hideToolbarIcon;
   state.keepLatest = normalized.keepLatest;
   COLLAPSE_AUTO_REOPTIMIZE_BUFFER = normalized.autoReoptimizeBuffer;
   TIMELINE_VISIBLE_NODE_CAPACITY = normalized.timelineVisibleNodeCapacity;
@@ -321,6 +324,7 @@ const applyToolkitConfig = (config = {}) => {
 
 const getToolkitConfig = () =>
   normalizeToolkitConfig({
+    hideToolbarIcon: state.hideToolbarIcon,
     keepLatest: state.keepLatest,
     autoReoptimizeBuffer: COLLAPSE_AUTO_REOPTIMIZE_BUFFER,
     timelineVisibleNodeCapacity: TIMELINE_VISIBLE_NODE_CAPACITY,

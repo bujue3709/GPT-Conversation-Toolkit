@@ -249,6 +249,9 @@ const I18N_MESSAGES = {
     "folder.deleteConfirm": "Delete folder “{name}”? Conversations inside it will move back to Ungrouped.",
 
     "settings.title": "Configuration Settings",
+    "settings.hideIcon": "Hide the floating GPT button",
+    "settings.hideIconHint": "To reopen settings on ChatGPT, click ChatGPT Conversation Toolkit in your browser’s Extensions menu.",
+    "settings.showToolbar": "Show toolbar",
     "settings.close": "Close",
     "settings.save": "Save",
     "settings.saved": "Settings saved.",
@@ -517,6 +520,9 @@ const I18N_MESSAGES = {
     "folder.deleteConfirm": "删除文件夹“{name}”？其中会话会回到未分组。",
 
     "settings.title": "常用配置",
+    "settings.hideIcon": "隐藏 GPT 悬浮图标",
+    "settings.hideIconHint": "在 ChatGPT 页面，点击浏览器“扩展程序”菜单中的 ChatGPT Conversation Toolkit 即可重新打开设置。",
+    "settings.showToolbar": "展开工具栏",
     "settings.close": "关闭",
     "settings.save": "保存",
     "settings.saved": "设置已保存。",

@@ -161,6 +161,39 @@ const conversation = {
     });
     await page.goto("https://chatgpt.com/c/synthetic-fixture");
     await page.locator("#chatgpt-conversation-toolkit").waitFor();
+    const toolbar = page.locator("#chatgpt-conversation-toolkit");
+    const icon = page.locator("#chatgpt-conversation-toolkit-minimized");
+    const hideIcon = page.locator("#toolkit-setting-hideToolbarIcon");
+    const saveSettings = page.locator(".chatgpt-toolkit-settings-save");
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker");
+    const clickAction = () => worker.evaluate(async () => {
+      if (!chrome.action.onClicked.hasListener(openToolkitSettings))
+        throw new Error("Extension action is not registered");
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      await openToolkitSettings(tab);
+    });
+    await toolbar.locator('[data-action="settings"]').click();
+    assert.equal(await hideIcon.isChecked(), false);
+    await hideIcon.check();
+    await saveSettings.click();
+    await toolbar.waitFor({ state: "hidden" });
+    assert.equal(await icon.isVisible(), false);
+    worlds.length = 0;
+    await page.reload();
+    await toolbar.waitFor({ state: "attached" });
+    assert.equal(await toolbar.isVisible(), false);
+    assert.equal(await icon.isVisible(), false);
+    await clickAction();
+    await hideIcon.waitFor();
+    assert.equal(await hideIcon.isChecked(), true);
+    await page.locator('[data-settings-action="expand"]').click();
+    await toolbar.locator('[data-action="minimize"]').click();
+    assert.equal(await icon.isVisible(), false);
+    await clickAction();
+    await hideIcon.uncheck();
+    await saveSettings.click();
+    await icon.click();
+    await toolbar.waitFor();
     const world = worlds.find((w) =>
       w.origin?.startsWith("chrome-extension://"),
     );

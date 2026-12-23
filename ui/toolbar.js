@@ -424,7 +424,7 @@ const applyToolbarVisibility = () => {
   }
 
   toolbar.classList.toggle("is-hidden", Boolean(state.isMinimized));
-  minimized.classList.toggle("is-visible", Boolean(state.isMinimized));
+  minimized.classList.toggle("is-visible", state.isMinimized && !state.hideToolbarIcon);
 };
 
 const minimizeToolbar = () => {
@@ -435,7 +435,7 @@ const minimizeToolbar = () => {
 
 const expandToolbar = () => {
   state.isMinimized = false;
-  saveToolbarMinimizedState(false);
+  if (!state.hideToolbarIcon) saveToolbarMinimizedState(false);
   applyToolbarVisibility();
 };
 
@@ -606,6 +606,7 @@ const openToolkitLink = (url) => {
 
 const SETTINGS_MODAL_ID = "chatgpt-toolkit-settings-modal";
 const SETTINGS_INPUT_IDS = Object.freeze({
+  hideToolbarIcon: "toolkit-setting-hideToolbarIcon",
   exportFormat: "toolkit-setting-exportFormat",
   exportRole: "toolkit-setting-exportRole",
   latexCopyFormat: "toolkit-setting-latexCopyFormat",
@@ -645,6 +646,7 @@ const readSettingsInputValue = (id) => {
 
 const readSettingsDraft = () => {
   const draft = {
+    hideToolbarIcon: document.getElementById(SETTINGS_INPUT_IDS.hideToolbarIcon)?.checked,
     exportFormat: readSettingsInputValue(SETTINGS_INPUT_IDS.exportFormat),
     exportRole: readSettingsInputValue(SETTINGS_INPUT_IDS.exportRole),
     latexCopyFormat: readSettingsInputValue(SETTINGS_INPUT_IDS.latexCopyFormat),
@@ -666,6 +668,13 @@ const renderSettingsModal = (modal, draftConfig = null) => {
         <button type="button" class="chatgpt-toolkit-prompt-close" data-settings-action="close">${tHtml("settings.close")}</button>
       </div>
       <div class="chatgpt-toolkit-prompt-list" style="padding: 16px; padding-bottom: 24px; overflow-y: auto;">
+        <div class="chatgpt-toolkit-form-group">
+          <label class="chatgpt-toolkit-form-label">
+            <input type="checkbox" id="${SETTINGS_INPUT_IDS.hideToolbarIcon}"${config.hideToolbarIcon ? " checked" : ""}>
+            ${tHtml("settings.hideIcon")}
+          </label>
+          <p class="chatgpt-toolkit-form-desc">${tHtml("settings.hideIconHint")}</p>
+        </div>
         <div class="chatgpt-toolkit-form-group">
           <label class="chatgpt-toolkit-form-label" for="${SETTINGS_INPUT_IDS.exportFormat}">${tHtml("settings.exportFormat.label")}</label>
           <select id="${SETTINGS_INPUT_IDS.exportFormat}" class="chatgpt-toolkit-input">
@@ -719,7 +728,7 @@ const renderSettingsModal = (modal, draftConfig = null) => {
         </div>
       </div>
       <div class="chatgpt-toolkit-prompt-footer">
-        <span></span>
+        ${state.isMinimized ? `<button type="button" class="chatgpt-toolkit-prompt-close" data-settings-action="expand">${tHtml("settings.showToolbar")}</button>` : "<span></span>"}
         <div class="chatgpt-toolkit-prompt-footer-actions">
           <button type="button" class="chatgpt-toolkit-settings-save">${tHtml("settings.save")}</button>
         </div>
@@ -730,6 +739,7 @@ const renderSettingsModal = (modal, draftConfig = null) => {
   const saveBtn = modal.querySelector(".chatgpt-toolkit-settings-save");
   if (saveBtn instanceof HTMLButtonElement) {
     saveBtn.addEventListener("click", () => {
+      const wasHidden = state.hideToolbarIcon;
       const draft = readSettingsDraft();
       if (typeof saveToolkitConfig === "function") {
         saveToolkitConfig(draft || {});
@@ -737,6 +747,7 @@ const renderSettingsModal = (modal, draftConfig = null) => {
         getSettingsConfig(draft);
       }
 
+      if (state.hideToolbarIcon !== wasHidden) minimizeToolbar();
       if (typeof updateStatusByKey === "function") {
         updateStatusByKey("settings.saved", "success");
       }
@@ -776,7 +787,10 @@ const openSettingsModal = () => {
             ? target.parentElement.closest("[data-settings-action]")
             : null;
       if (actionTarget) {
-        if (actionTarget.dataset.settingsAction === "close") {
+        if (actionTarget.dataset.settingsAction === "expand") {
+          closeSettingsModal();
+          expandToolbar();
+        } else if (actionTarget.dataset.settingsAction === "close") {
           closeSettingsModal();
         }
       }

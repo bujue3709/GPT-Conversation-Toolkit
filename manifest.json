@@ -1,7 +1,13 @@
 {
   "manifest_version": 3,
   "name": "ChatGPT Conversation Toolkit",
-  "version": "1.4.6",
+  "version": "1.4.7",
+  "action": {
+    "default_title": "ChatGPT Conversation Toolkit"
+  },
+  "background": {
+    "service_worker": "core/background.js"
+  },
   "description": "Export full or selected ChatGPT conversation turns, search long threads, and navigate with a timeline.",
   "icons": {
     "16": "image/icon16.png",

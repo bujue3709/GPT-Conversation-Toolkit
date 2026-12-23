@@ -6,7 +6,12 @@ if (!window[TOOLKIT_BOOTSTRAP_FLAG]) {
 
   timelineState.visible = loadTimelineVisibility();
   timelineState.manualPosition = loadTimelinePosition();
-  state.isMinimized = loadToolbarMinimizedState();
+  state.isMinimized = state.hideToolbarIcon || loadToolbarMinimizedState();
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (message.type !== "toolkit-open-settings") return;
+    if (!getSettingsModal()?.classList.contains("is-visible")) openSettingsModal();
+    respond(true);
+  });
   initI18n();
   observeThemeOnBodyIfNeeded();
 
