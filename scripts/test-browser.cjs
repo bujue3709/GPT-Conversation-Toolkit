@@ -167,14 +167,21 @@ const conversation = {
     const saveSettings = page.locator(".chatgpt-toolkit-settings-save");
     const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker");
     const clickAction = () => worker.evaluate(async () => {
-      if (!chrome.action.onClicked.hasListener(openToolkitSettings))
+      if (!chrome.action.onClicked.hasListener(openToolkitPanel))
         throw new Error("Extension action is not registered");
       const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-      await openToolkitSettings(tab);
+      await openToolkitPanel(tab);
     });
+    // Simulate page styles that strip native checkbox rendering.
+    await page.addStyleTag({ content: 'input[type=checkbox] { appearance: none; width: 0; height: 0; margin: 0; }' });
     await toolbar.locator('[data-action="settings"]').click();
+    await hideIcon.waitFor();
+    assert.equal(await hideIcon.evaluate(el => getComputedStyle(el).appearance), "auto");
+    assert.ok((await hideIcon.boundingBox()).width >= 16);
+    await hideIcon.locator("..").screenshot({ path: path.join(output, "unchecked.png") });
     assert.equal(await hideIcon.isChecked(), false);
     await hideIcon.check();
+    await hideIcon.locator("..").screenshot({ path: path.join(output, "checked.png") });
     await saveSettings.click();
     await toolbar.waitFor({ state: "hidden" });
     assert.equal(await icon.isVisible(), false);
@@ -184,12 +191,13 @@ const conversation = {
     assert.equal(await toolbar.isVisible(), false);
     assert.equal(await icon.isVisible(), false);
     await clickAction();
-    await hideIcon.waitFor();
-    assert.equal(await hideIcon.isChecked(), true);
-    await page.locator('[data-settings-action="expand"]').click();
+    await toolbar.waitFor();
+    assert.equal(await hideIcon.isVisible(), false);
     await toolbar.locator('[data-action="minimize"]').click();
     assert.equal(await icon.isVisible(), false);
     await clickAction();
+    await toolbar.locator('[data-action="settings"]').click();
+    assert.equal(await hideIcon.isChecked(), true);
     await hideIcon.uncheck();
     await saveSettings.click();
     await icon.click();

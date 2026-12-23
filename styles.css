@@ -2203,6 +2203,16 @@ html[data-toolkit-folder-sorting="1"] .chatgpt-toolkit-folder-header[draggable="
   }
 }
 /* Settings Form Elements */
+#chatgpt-toolkit-settings-modal #toolkit-setting-hideToolbarIcon {
+  all: revert !important;
+  appearance: auto !important;
+  width: 17px !important;
+  height: 17px !important;
+  margin: 0 6px 0 0 !important;
+  vertical-align: middle !important;
+  accent-color: #008568 !important;
+  cursor: pointer !important;
+}
 .chatgpt-toolkit-form-group {
   margin-bottom: 16px;
 }

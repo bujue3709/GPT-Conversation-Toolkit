@@ -728,7 +728,7 @@ const renderSettingsModal = (modal, draftConfig = null) => {
         </div>
       </div>
       <div class="chatgpt-toolkit-prompt-footer">
-        ${state.isMinimized ? `<button type="button" class="chatgpt-toolkit-prompt-close" data-settings-action="expand">${tHtml("settings.showToolbar")}</button>` : "<span></span>"}
+        <span></span>
         <div class="chatgpt-toolkit-prompt-footer-actions">
           <button type="button" class="chatgpt-toolkit-settings-save">${tHtml("settings.save")}</button>
         </div>
@@ -787,10 +787,7 @@ const openSettingsModal = () => {
             ? target.parentElement.closest("[data-settings-action]")
             : null;
       if (actionTarget) {
-        if (actionTarget.dataset.settingsAction === "expand") {
-          closeSettingsModal();
-          expandToolbar();
-        } else if (actionTarget.dataset.settingsAction === "close") {
+        if (actionTarget.dataset.settingsAction === "close") {
           closeSettingsModal();
         }
       }

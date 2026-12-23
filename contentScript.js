@@ -8,8 +8,8 @@ if (!window[TOOLKIT_BOOTSTRAP_FLAG]) {
   timelineState.manualPosition = loadTimelinePosition();
   state.isMinimized = state.hideToolbarIcon || loadToolbarMinimizedState();
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
-    if (message.type !== "toolkit-open-settings") return;
-    if (!getSettingsModal()?.classList.contains("is-visible")) openSettingsModal();
+    if (message.type !== "toolkit-open-panel") return;
+    expandToolbar();
     respond(true);
   });
   initI18n();

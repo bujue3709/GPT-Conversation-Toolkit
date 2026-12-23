@@ -6,18 +6,12 @@ A browser extension for `ChatGPT Web` focused on full-session export, in-page se
 
 Current active maintainer: `bujue3709` (primary / sole active maintainer)
 
-Current version: `v1.4.7`
+Current version: `v1.4.8`
 
-## What's New in v1.4.7 (2026-12-23)
+## What's New in v1.4.8 (2026-12-23)
 
-- You can now hide the floating GPT button. It remains visible by default when the toolbar is collapsed.
-- Open settings on ChatGPT from the browser’s Extensions menu or the pinned extension icon.
-
-## What's New in v1.4.6 (2026-11-09)
-
-- Improved long-conversation browsing and export.
-- Chat exports can now package images from the selected messages for offline viewing.
-- Export progress is visible and can be cancelled; multi-page PNG downloads are combined automatically.
+- Fixed an invisible “Hide the floating GPT button” checkbox.
+- Open the control panel on ChatGPT from the browser’s Extensions menu or the pinned extension icon.
 
 ## ChatGPT Virtualized List Impact (Important)
 
@@ -108,8 +102,8 @@ When collapsed, the toolbar becomes a floating button. The button can be dragged
 **Hide or restore the button**
 
 1. Open **Settings**, check **Hide the floating GPT button**, and save. Both the toolbar and button disappear and stay hidden across reloads.
-2. On a ChatGPT tab, open your browser’s **Extensions** menu and click **ChatGPT Conversation Toolkit** to reopen settings. Pinning is optional.
-3. Select **Show toolbar** for temporary access. Collapsing it hides the button again. To restore the button, uncheck the option and save.
+2. On a ChatGPT tab, open your browser’s **Extensions** menu and click **ChatGPT Conversation Toolkit** to open the control panel. Pinning is optional.
+3. The button stays hidden when you collapse the panel. To restore it, open **Settings**, uncheck the option, and save.
 
 After updating the extension, refresh any open ChatGPT tabs.
 
