@@ -1,7 +1,7 @@
 /*
  * ChatGPT Conversation Toolkit - Prompt library
  */
-// ============ Prompt 指令库 ============
+// ============ Prompt library ============
 
 const createPromptId = () => {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -60,76 +60,83 @@ const extractPromptItems = (payload) => {
     .filter(Boolean);
 };
 
-const readPromptPayloadFromLocal = () => {
+const clearLegacyPromptStorage = () => {
+  try {
+    localStorage.removeItem(PROMPT_LOCAL_FALLBACK_KEY);
+  } catch (error) {
+    // Ignore storage cleanup failures.
+  }
+};
+
+const readLegacyPromptPayload = () => {
   let raw = null;
   try {
     raw = localStorage.getItem(PROMPT_LOCAL_FALLBACK_KEY);
   } catch (error) {
     return null;
   }
-
   if (!raw) {
     return null;
   }
-
   try {
     return JSON.parse(raw);
   } catch (error) {
+    clearLegacyPromptStorage();
     return null;
-  }
-};
-
-const writePromptPayloadToLocal = (payload) => {
-  try {
-    localStorage.setItem(PROMPT_LOCAL_FALLBACK_KEY, JSON.stringify(payload));
-    return true;
-  } catch (error) {
-    return false;
   }
 };
 
 const readPromptPayload = async () => {
   const storage = getPromptStorageArea();
-  if (storage) {
-    return new Promise((resolve) => {
-      storage.get([PROMPT_STORAGE_KEY], (result) => {
-        if (chrome?.runtime?.lastError) {
-          resolve(readPromptPayloadFromLocal());
-          return;
+  if (!storage) {
+    return null;
+  }
+  return new Promise((resolve) => {
+    storage.get([PROMPT_STORAGE_KEY], (result) => {
+      if (chrome?.runtime?.lastError) {
+        resolve(null);
+        return;
+      }
+      const payload = result?.[PROMPT_STORAGE_KEY];
+      if (payload !== undefined && payload !== null) {
+        clearLegacyPromptStorage();
+        resolve(payload);
+        return;
+      }
+      const legacy = readLegacyPromptPayload();
+      if (legacy === null) {
+        clearLegacyPromptStorage();
+        resolve(null);
+        return;
+      }
+      storage.set({ [PROMPT_STORAGE_KEY]: legacy }, () => {
+        if (!chrome?.runtime?.lastError) {
+          clearLegacyPromptStorage();
         }
-        const payload = result?.[PROMPT_STORAGE_KEY];
-        if (payload !== undefined && payload !== null) {
-          resolve(payload);
-          return;
-        }
-        resolve(readPromptPayloadFromLocal());
+        resolve(legacy);
       });
     });
-  }
-
-  return readPromptPayloadFromLocal();
+  });
 };
 
 const writePromptPayload = async (payload) => {
   const storage = getPromptStorageArea();
-  if (storage) {
-    const hasError = await new Promise((resolve) => {
-      storage.set({ [PROMPT_STORAGE_KEY]: payload }, () => {
-        resolve(Boolean(chrome?.runtime?.lastError));
-      });
-    });
-    if (!hasError) {
-      return;
-    }
+  if (!storage) {
+    console.warn("[ChatGPT Toolkit] Failed to persist prompt library.");
+    return;
   }
-  const saved = writePromptPayloadToLocal(payload);
-  if (!saved) {
+  const hasError = await new Promise((resolve) => {
+    storage.set({ [PROMPT_STORAGE_KEY]: payload }, () => {
+      resolve(Boolean(chrome?.runtime?.lastError));
+    });
+  });
+  if (hasError) {
     console.warn("[ChatGPT Toolkit] Failed to persist prompt library.");
   }
 };
 
 const compareText = (left, right) =>
-  left.localeCompare(right, getCurrentLanguage() === "zh-CN" ? "zh-CN" : "en", {
+  left.localeCompare(right, "en", {
     sensitivity: "base",
   });
 
@@ -320,7 +327,7 @@ const formatPromptTime = (timestamp) => {
   if (Number.isNaN(date.getTime())) {
     return "";
   }
-  return date.toLocaleString(getCurrentLanguage() === "zh-CN" ? "zh-CN" : "en-US", {
+  return date.toLocaleString("en-US", {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",

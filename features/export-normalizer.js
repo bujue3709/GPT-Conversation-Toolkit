@@ -36,7 +36,7 @@ const uniqueExportWarnings = (warnings) =>
 const normalizeExportMessageText = (value) => {
   const text = typeof value === "string" ? value : "";
   return text
-    .replace(/\s*(展开收起|展开|收起|Show more|Show less|Expand|Collapse)\s*$/gi, "")
+    .replace(/\s*(Show more|Show less|Expand|Collapse)\s*$/gi, "")
     .trim();
 };
 

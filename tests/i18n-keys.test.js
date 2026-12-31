@@ -43,34 +43,16 @@ const collectReferencedKeys = () => {
   return [...keys].sort();
 };
 
-test("English and Chinese message sets stay in sync", () => {
-  const en = Object.keys(messages.en).sort();
-  const zh = Object.keys(messages["zh-CN"]).sort();
-  const missingInZh = en.filter((key) => !zh.includes(key));
-  const missingInEn = zh.filter((key) => !en.includes(key));
-  assert.deepEqual(missingInZh, [], `missing zh-CN keys: ${missingInZh.join(", ")}`);
-  assert.deepEqual(missingInEn, [], `missing en keys: ${missingInEn.join(", ")}`);
+test("English is the only shipped locale", () => {
+  assert.deepEqual(Array.from(sandbox.i18nTest.TOOLKIT_SUPPORTED_LANGUAGES), ["en"]);
+  assert.deepEqual(Object.keys(messages), ["en"]);
 });
 
 test("every statically referenced translation key exists", () => {
   const keys = collectReferencedKeys();
   assert.equal(keys.length > 100, true);
-  const missing = keys.filter((key) => !messages.en[key] || !messages["zh-CN"][key]);
+  const missing = keys.filter((key) => !messages.en[key]);
   assert.deepEqual(missing, [], `unknown keys: ${missing.join(", ")}`);
-});
-
-test("interpolation placeholders match between locales", () => {
-  const placeholders = (value) =>
-    [...String(value).matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
-  const mismatched = [];
-  for (const [key, value] of Object.entries(messages.en)) {
-    const zh = messages["zh-CN"][key];
-    if (typeof zh !== "string") continue;
-    if (placeholders(value).join(",") !== placeholders(zh).join(",")) {
-      mismatched.push(key);
-    }
-  }
-  assert.deepEqual(mismatched, []);
 });
 test("HTML translations escape dynamic values while text translations stay readable", () => {
   const { t, tHtml, i18nState } = sandbox.i18nTest;

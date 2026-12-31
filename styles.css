@@ -298,7 +298,7 @@
   color: var(--toolkit-primary-text);
 }
 
-/* 搜索功能样式 */
+/* Search styles */
 #chatgpt-conversation-toolkit .chatgpt-toolkit-search {
   position: relative;
   z-index: 1;
@@ -1213,7 +1213,7 @@
   }
 }
 
-/* 跟随 ChatGPT 明暗主题 */
+/* Follow ChatGPT light/dark theme */
 #chatgpt-conversation-toolkit[data-toolkit-theme="light"] {
   --toolkit-bg-top: rgba(255, 255, 255, 0.99);
   --toolkit-bg: rgba(255, 255, 255, 0.99);

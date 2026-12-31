@@ -1,7 +1,7 @@
 /*
  * ChatGPT Conversation Toolkit - Timeline
  */
-// ============ 时间线功能 ============
+// ============ Timeline feature ============
 
 let timelineBoundScrollRoot = null;
 let timelineWindowScrollBound = false;
@@ -1790,7 +1790,7 @@ const handleTimelineWheel = (event) => {
     return;
   }
   const maxScrollTop = getTimelineTrackMaxScrollTop(track);
-  // 仅在时间线有可滚动内容时阻止默认滚动
+  // Prevent default scroll only when the timeline has scrollable content
   if (maxScrollTop > 1) {
     event.preventDefault();
     event.stopPropagation();
@@ -2276,7 +2276,7 @@ const renderTimeline = () => {
     return;
   }
   timelineState.refreshPending = false;
-  // 标记正在渲染，防止 MutationObserver 循环触发
+  // Mark rendering in progress to prevent MutationObserver loops
   window.__toolkitIsRendering = true;
   try {
   const timeline = ensureTimeline();

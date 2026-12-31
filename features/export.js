@@ -61,9 +61,6 @@ const prepareConversationExportPayload = async (options = {}) => {
         includeRaw,
         completeness: response.completeness,
       });
-      if (response.captured) {
-        payload.apiDataSource = "captured-page-response";
-      }
       return { payload, usedFallback: false, fromCache: false, requiresPartialConsent: false, apiError: null };
     } catch (error) {
       apiError = normalizeExportApiError(error);

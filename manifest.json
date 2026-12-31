@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArBQzS9GC4R3sUBXgMf9dIf5PAKoo6z5yefIGgrKP2h1FcxL8IPcJPNBuHPpSsqfEQjpNcFV5FBSqQx/N7Q4bAmDm/YGbO4d9bmFlha9IIIhPGE7tq0k1lelabbEFHiLjA+8siGFGNAvcqIGSxmwXp189RLnddjddJLR+Otwm5H1sx9iTh4rp5XIsyyNHv746JRWkC77L8wxknaLIH4vm/xdnU8FVwxhXUMkVfNEdPU8H+d8EzwtEw+hVcB3aZz83c/PiSXaxOU1yVO+yHIz/ABFXJVDV+7o9s0giBFdKEVEE7Yidz0kNQx91tqQ8K2l1mKqPW6CYatsdS7R1PI5jBwIDAQAB",
   "name": "ChatGPT Conversation Toolkit",
   "version": "1.4.9",
   "action": {
@@ -8,23 +9,16 @@
   "background": {
     "service_worker": "core/background.js"
   },
-  "description": "Export full or selected ChatGPT conversation turns, search long threads, and navigate with a timeline.",
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
+  "description": "Export full or selected ChatGPT conversation turns, search long threads, navigate with a timeline, capture lineage receipts, and manage prompts from a side panel.",
   "icons": {
     "16": "image/icon16.png",
     "48": "image/icon48.png",
     "128": "image/icon128.png"
   },
   "content_scripts": [
-    {
-      "matches": [
-        "https://chat.openai.com/*",
-        "https://chatgpt.com/*"
-      ],
-      "js": [
-        "features/conversation-capture-bridge.js"
-      ],
-      "run_at": "document_start"
-    },
     {
       "matches": [
         "https://chat.openai.com/*",
@@ -49,6 +43,8 @@
         "features/export-dom-fallback.js",
         "features/export.js",
         "features/export-selection.js",
+        "features/response-lineage.js",
+        "features/sidepanel-bridge.js",
         "ui/theme.js",
         "features/folders.js",
         "features/search.js",
@@ -68,7 +64,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "features/conversation-capture-page.js",
         "features/virtualizer-bridge-page.js"
       ],
       "matches": [
@@ -78,7 +73,14 @@
     }
   ],
   "permissions": [
-    "storage"
+    "clipboardWrite",
+    "identity",
+    "storage",
+    "sidePanel"
+  ],
+  "optional_host_permissions": [
+    "https://approval-mcp-acp-staging.thinking.systems/*",
+    "https://node.thinking.systems/*"
   ],
   "host_permissions": [
     "https://chat.openai.com/*",

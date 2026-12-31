@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChatGPT Conversation Toolkit</title>
+    <link rel="icon" href="../image/icon48.png" />
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <img src="../image/icon48.png" alt="" width="22" height="22" />
+          <div>
+            <h1>Conversation Toolkit</h1>
+            <p>Side panel</p>
+          </div>
+        </div>
+        <span id="pageBadge" class="badge" data-tone="muted">Checking page…</span>
+      </header>
+
+      <nav class="tabs" aria-label="Toolkit sections">
+        <button type="button" class="tab is-active" data-panel="conversation" aria-selected="true">Conversation</button>
+        <button type="button" class="tab" data-panel="lineage" aria-selected="false">Lineage</button>
+        <button type="button" class="tab" data-panel="prompts" aria-selected="false">Prompts</button>
+        <button type="button" class="tab" data-panel="history" aria-selected="false">History</button>
+        <button type="button" class="tab" data-panel="edgefactory" aria-selected="false">EdgeFactory</button>
+      </nav>
+
+      <main class="app-main">
+        <section class="panel is-active" id="panel-conversation" data-panel="conversation">
+          <div id="connectionNotice" class="notice" hidden></div>
+          <article class="card conversation-card">
+            <div class="card-head">
+              <div>
+                <p class="eyebrow">ACTIVE CHATGPT CONVERSATION</p>
+                <h2 id="conversationTitle">No conversation detected</h2>
+                <p id="conversationMeta" class="muted small"></p>
+              </div>
+              <button type="button" id="refreshConversationButton" class="icon-button" title="Refresh conversation" aria-label="Refresh conversation">↻</button>
+            </div>
+            <div class="meta-row">
+              <span id="conversationStatusBadge" class="badge" data-tone="muted">Not loaded</span>
+              <span id="conversationCounts" class="muted small"></span>
+            </div>
+          </article>
+
+          <section class="card" aria-labelledby="messagesHeading">
+            <div class="section-head">
+              <h2 id="messagesHeading">Messages &amp; timeline</h2>
+              <span id="messageMatchCount" class="muted small"></span>
+            </div>
+            <div class="filter-row">
+              <input id="messageSearch" type="search" placeholder="Search this conversation…" maxlength="200" autocomplete="off" />
+              <select id="messageRoleFilter" aria-label="Filter by role">
+                <option value="all">All roles</option>
+                <option value="user">User</option>
+                <option value="assistant">Assistant</option>
+              </select>
+            </div>
+            <div id="messageList" class="message-list" role="list"></div>
+            <button type="button" id="showMoreMessagesButton" class="secondary full-width" hidden>Show more messages</button>
+          </section>
+
+          <section class="card" aria-labelledby="exportHeading">
+            <div class="section-head">
+              <h2 id="exportHeading">Export</h2>
+              <span class="muted small">Uses the loaded full branch</span>
+            </div>
+            <div class="form-grid">
+              <label>
+                <span>Format</span>
+                <select id="exportFormat">
+                  <option value="json">JSON</option>
+                  <option value="md">Markdown</option>
+                  <option value="txt">Plain text</option>
+                  <option value="png">PNG long image</option>
+                </select>
+              </label>
+              <label>
+                <span>Content</span>
+                <select id="exportRole">
+                  <option value="all">User + assistant</option>
+                  <option value="assistant">Assistant only</option>
+                </select>
+              </label>
+            </div>
+            <label class="checkbox-row">
+              <input id="exportImages" type="checkbox" />
+              <span>Package images for these messages</span>
+            </label>
+            <div class="button-row">
+              <button type="button" id="exportButton" class="primary">Export</button>
+              <button type="button" id="openExportDialogButton" class="secondary">Full export dialog</button>
+            </div>
+            <p id="exportStatus" class="status-line" role="status" aria-live="polite"></p>
+          </section>
+        </section>
+
+        <section class="panel" id="panel-lineage" data-panel="lineage" hidden>
+          <div class="notice">Copies one complete assistant response with its conversation, branch, parent prompt and completion receipt. Nothing is inserted or sent.</div>
+          <div class="card">
+            <div class="section-head">
+              <h2>Response lineage</h2>
+              <button type="button" id="refreshLineageButton" class="icon-button" title="Refresh responses" aria-label="Refresh responses">↻</button>
+            </div>
+            <label class="field">
+              <span>Assistant response</span>
+              <select id="lineageSelect"></select>
+            </label>
+            <div id="lineagePreview" class="preview-box" hidden></div>
+            <div class="button-row">
+              <button type="button" id="copyLineageResponseButton" class="primary" disabled>Copy response</button>
+              <button type="button" id="copyLineageReceiptButton" class="secondary" disabled>Copy receipt</button>
+            </div>
+            <p id="lineageStatus" class="status-line" role="status" aria-live="polite"></p>
+            <div id="lineageReceiptWrap" hidden>
+              <span class="field-label">Lineage receipt</span>
+              <pre id="lineageReceipt" class="receipt"></pre>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-prompts" data-panel="prompts" hidden>
+          <div class="card">
+            <div class="section-head">
+              <h2>Prompt library</h2>
+              <button type="button" id="refreshPromptsButton" class="icon-button" title="Refresh prompts" aria-label="Refresh prompts">↻</button>
+            </div>
+            <input id="promptSearch" type="search" placeholder="Search prompts…" autocomplete="off" />
+            <div id="promptList" class="prompt-list"></div>
+            <p id="promptStatus" class="status-line" role="status" aria-live="polite"></p>
+          </div>
+          <div class="card">
+            <h2>Add prompt</h2>
+            <form id="addPromptForm" class="stack">
+              <div class="form-grid">
+                <label>
+                  <span>Title</span>
+                  <input id="promptTitle" type="text" maxlength="120" placeholder="Optional" autocomplete="off" />
+                </label>
+                <label>
+                  <span>Category</span>
+                  <input id="promptCategory" type="text" maxlength="80" placeholder="Optional" autocomplete="off" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Content</span>
+                <textarea id="promptContent" rows="4" placeholder="Prompt content" required></textarea>
+              </label>
+              <button type="submit" class="primary">Add prompt</button>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-history" data-panel="history" hidden>
+          <div class="notice">Searches your ChatGPT account history from the active chatgpt.com tab. Results open in a new tab.</div>
+          <div class="card">
+            <div class="section-head">
+              <h2>Search ChatGPT history</h2>
+            </div>
+            <form id="historySearchForm" class="filter-row">
+              <input id="historyQuery" type="search" placeholder="Search all conversations…" autocomplete="off" required />
+              <button type="submit" class="primary">Search</button>
+            </form>
+            <p id="historyStatus" class="status-line" role="status" aria-live="polite"></p>
+            <div id="historyList" class="history-list"></div>
+            <button type="button" id="historyMoreButton" class="secondary full-width" hidden>Load more</button>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-edgefactory" data-panel="edgefactory" hidden>
+          <div class="notice">EdgeFactory projections are read-only. <strong>authority_effect: NONE</strong>; nothing here approves, routes, allocates, or executes. OAuth tokens stay in the background service worker.</div>
+
+          <section class="card" aria-labelledby="edgeConnectionsHeading">
+            <div class="section-head">
+              <h2 id="edgeConnectionsHeading">Connections</h2>
+              <button type="button" id="edgeRefreshStatusButton" class="icon-button" title="Refresh connection status" aria-label="Refresh connection status">↻</button>
+            </div>
+            <div class="edge-service">
+              <div class="edge-service-head">
+                <strong>ACP / Approval Inbox MCP</strong>
+                <span id="edgeAcpBadge" class="badge" data-tone="muted">Checking…</span>
+              </div>
+              <p id="edgeAcpDetail" class="muted small"></p>
+              <div class="button-row">
+                <button type="button" id="edgeAcpConnectButton" class="primary">Connect</button>
+                <button type="button" id="edgeAcpDisconnectButton" class="secondary" hidden>Disconnect</button>
+                <button type="button" id="edgeAcpToolsButton" class="secondary" hidden>Check tools</button>
+                <button type="button" id="edgeCopyClientButton" class="secondary" hidden>Copy client ID</button>
+              </div>
+              <p id="edgeAcpStatus" class="status-line" role="status" aria-live="polite"></p>
+            </div>
+            <div class="edge-service">
+              <div class="edge-service-head">
+                <strong>Document Vault MCP</strong>
+                <span id="edgeVaultBadge" class="badge" data-tone="muted">Checking…</span>
+              </div>
+              <p id="edgeVaultDetail" class="muted small"></p>
+              <div class="button-row">
+                <button type="button" id="edgeVaultConnectButton" class="primary">Connect</button>
+                <button type="button" id="edgeVaultDisconnectButton" class="secondary" hidden>Disconnect</button>
+                <button type="button" id="edgeVaultToolsButton" class="secondary" hidden>Check tools</button>
+              </div>
+              <p id="edgeVaultStatus" class="status-line" role="status" aria-live="polite"></p>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="edgeAttentionHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="edgeAttentionHeading">Attention</h2>
+                <p class="muted small">authority_effect: NONE · projection, not a dispatch</p>
+              </div>
+              <button type="button" id="edgeAttentionRefreshButton" class="icon-button" title="Refresh Attention projection" aria-label="Refresh Attention projection">↻</button>
+            </div>
+            <div id="edgeAttentionContent" class="edge-stack"><p class="empty-state">Connect ACP and refresh to project Attention.</p></div>
+            <p id="edgeAttentionStatus" class="status-line" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="card" aria-labelledby="edgeApprovalsHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="edgeApprovalsHeading">Approvals</h2>
+                <p class="muted small">Exact read-only lookup; open the canonical Approval Inbox for decisions.</p>
+              </div>
+            </div>
+            <div class="form-grid">
+              <label>
+                <span>request_id</span>
+                <input id="edgeApprovalRequestId" type="text" maxlength="128" placeholder="approval:…" autocomplete="off" />
+              </label>
+              <label>
+                <span>proposal_revision</span>
+                <input id="edgeApprovalRevision" type="text" maxlength="128" placeholder="rev:…" autocomplete="off" />
+              </label>
+            </div>
+            <div class="button-row">
+              <button type="button" id="edgeApprovalLookupButton" class="primary">Read exact approval</button>
+              <button type="button" id="edgeApprovalDeepLinkButton" class="secondary" hidden>Open in Approval Inbox</button>
+            </div>
+            <p id="edgeApprovalStatus" class="status-line" role="status" aria-live="polite"></p>
+            <div id="edgeApprovalResult" class="edge-result" hidden></div>
+          </section>
+
+          <section class="card" aria-labelledby="edgeCaptureHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="edgeCaptureHeading">Universal capture</h2>
+                <p class="muted small">Proposal only, never auto-routed. authority_effect: NONE.</p>
+              </div>
+            </div>
+            <form id="edgeCaptureForm" class="stack">
+              <label class="field">
+                <span>Capture text</span>
+                <textarea id="edgeCaptureText" rows="4" maxlength="4096" placeholder="What should be captured? Raw text is preserved." required></textarea>
+              </label>
+              <div class="form-grid">
+                <label>
+                  <span>Sensitivity</span>
+                  <select id="edgeCaptureSensitivity">
+                    <option value="Normal">Normal</option>
+                    <option value="Private">Private</option>
+                    <option value="Secret blocked">Secret blocked</option>
+                  </select>
+                </label>
+                <label class="checkbox-row edge-checkbox-align">
+                  <input id="edgeCaptureAttachContext" type="checkbox" checked />
+                  <span>Attach current ChatGPT source context</span>
+                </label>
+              </div>
+              <p id="edgeCaptureSourcePreview" class="muted small"></p>
+              <button type="submit" id="edgeCaptureSubmitButton" class="primary">Propose capture</button>
+            </form>
+            <p id="edgeCaptureStatus" class="status-line" role="status" aria-live="polite"></p>
+            <div class="section-head">
+              <h3>Local drafts</h3>
+              <button type="button" id="edgeCaptureDraftsRefreshButton" class="icon-button" title="Refresh local drafts" aria-label="Refresh local drafts">↻</button>
+            </div>
+            <div id="edgeCaptureDrafts" class="edge-list"></div>
+          </section>
+
+          <section class="card" aria-labelledby="edgeKnowledgeHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="edgeKnowledgeHeading">Knowledge</h2>
+                <p class="muted small">Deterministic snapshot · authority_effect: NONE · mutable facts need fresh owner observation.</p>
+              </div>
+            </div>
+            <p id="edgeKnowledgeSnapshot" class="muted small"></p>
+            <input id="edgeKnowledgeSearch" type="search" placeholder="Search knowledge index…" autocomplete="off" />
+            <div id="edgeKnowledgeList" class="edge-list"></div>
+            <div id="edgeKnowledgeDetail" class="edge-result" hidden></div>
+
+            <div class="edge-subcard">
+              <div class="section-head">
+                <h3>Live vault read</h3>
+                <span id="edgeVaultReadBadge" class="badge" data-tone="muted">UNKNOWN</span>
+              </div>
+              <p id="edgeVaultReadSchema" class="muted small">Connect Document Vault and inspect live tools/list before choosing a read-only tool. Fail closed if absent.</p>
+              <label class="field">
+                <span>Advertised read-only tool</span>
+                <select id="edgeVaultToolSelect" disabled></select>
+              </label>
+              <label class="field">
+                <span>Tool arguments (JSON object)</span>
+                <textarea id="edgeVaultArgs" rows="3" placeholder='{}'></textarea>
+              </label>
+              <button type="button" id="edgeVaultReadButton" class="secondary" disabled>Run read-only vault tool</button>
+              <p id="edgeVaultReadStatus" class="status-line" role="status" aria-live="polite"></p>
+              <pre id="edgeVaultReadResult" class="receipt edge-result" hidden></pre>
+            </div>
+          </section>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <span id="footerStatus" class="muted small">Ready.</span>
+      </footer>
+    </div>
+    <script src="edgefactory-knowledge.js"></script>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

@@ -1,221 +1,237 @@
-# ChatGPT Conversation Toolkit 🧰✨
+# ChatGPT Conversation Toolkit
 
-简体中文 | [English](./README.en.md)
+A browser extension for `ChatGPT Web` focused on full-session export, in-page search, a prompt library, timeline navigation, sidebar folder management, and an English UI.
 
-适用于 `ChatGPT Web` 的浏览器插件，主要解决导出、搜索、Prompt 管理、时间线定位、对话文件夹管理和多语言界面切换问题 🚀
+Current active maintainer: `bujue3709` (primary / sole active maintainer)
 
-当前活跃维护者：`bujue3709`（主要 / 唯一活跃维护者）
+Current version: `v1.4.9`
 
-当前版本：`v1.4.9`
+## What's New in v1.4.9 (2026-12-23)
 
-## v1.4.9 更新内容（2026-12-23）🆕
+- **A cleaner control panel.** The status now sits below the title in place of the subtitle. The language selector moved to Settings. A single rotating link in the footer opens the GitHub project page.
+- **Hide the floating GPT button.** In **Settings**, check **Hide the floating GPT button** and save to hide both the control panel and the button. The option is off by default, and your choice persists across reloads.
+- **Open the control panel directly from your browser.** On a ChatGPT tab, click **ChatGPT Conversation Toolkit** in the **Extensions** menu or click the pinned extension icon. If you enabled the hide option, collapsing the panel hides the button again.
+- **Consistent colors in light and dark themes.** The floating GPT button now uses the control panel’s green accent. It turns dark green on hover, as do the primary buttons for search, export, and the prompt library.
+- Fixed an invisible **Hide the floating GPT button** checkbox and low-contrast text when hovering over **Save** or **Retry** after an export error.
 
-- **控制面板更清爽**。去掉副标题，状态提示紧接标题显示，语言选择移入「设置」。底部两条文案在同一位置轮播，点击即可打开 GitHub 项目主页。
-- **隐藏 GPT 悬浮图标**。在「设置」中勾选并保存，即可隐藏控制面板和悬浮图标。默认不隐藏，刷新页面后仍保留你的选择。
-- **从浏览器直接展开控制面板**。在 ChatGPT 页面，点击「扩展程序」菜单中的 **ChatGPT Conversation Toolkit** 或已固定的插件图标即可展开。启用隐藏选项后，收起面板时图标会再次隐藏。
-- **统一图标和按钮配色**。明暗主题下，GPT 悬浮图标都使用控制面板的绿色强调色。悬停时，图标与搜索、导出、Prompt 指令库的主按钮都会变为深绿色。
-- 修复「隐藏 GPT 悬浮图标」勾选框不可见，以及「保存」和导出失败后的「重试」按钮悬停时文字看不清的问题。
+## ChatGPT Virtualized List Impact (Important)
 
-## ChatGPT 虚拟化列表影响说明（重要）
+Recent ChatGPT Web versions use a virtualized list in the conversation area:
 
-从近期版本开始，ChatGPT Web 在会话主区采用“虚拟化列表”渲染：
-- 浏览器中只保留当前视口附近的一部分消息 DOM。
-- 早期消息会在你滚动时按需加载，离开视口后可能再次被卸载。
+- The browser only keeps part of the nearby message DOM mounted.
+- Older messages are loaded on demand during scroll and may be unmounted again when far outside the viewport.
 
-这会对依赖完整 DOM 的插件功能产生直接影响：
-- 搜索和时间线的数据源会优先使用 API 会话数据，因此可以覆盖更完整的会话内容。
-- 搜索和时间线跳转会使用统一的虚拟化跳转逻辑：先定位目标消息，再等待 ChatGPT 挂载目标 DOM，最后用消息 ID 或文本片段确认目标节点。
-- 旧版“长会话优化 / 长会话折叠”功能已经废弃：ChatGPT Web 自身的虚拟化列表已经会按需卸载远离视口的消息，通常不再需要插件额外隐藏旧消息；额外折叠反而可能干扰搜索、时间线定位和原页面交互。
+Impact on this extension:
 
-诊断方法、验证范围和使用限制见 [回归说明](./docs/reliability.md)，归档格式与资源阈值见 [图片导出说明](./docs/image-export.md)。
+- Search and timeline data prefer the API conversation data, so they can cover more of the full conversation.
+- Search and timeline jumps use a unified virtualized-jump flow: locate the target message, wait for ChatGPT to mount the target DOM, then confirm the node by message ID or preview text.
+- The old long-conversation cleanup / collapse feature is deprecated. ChatGPT Web's own virtualized list already unmounts messages far outside the viewport, so the extension no longer needs to hide older messages. Extra collapsing can interfere with search, timeline positioning, and native page behavior.
 
-## 功能概览 ✨
+See [reliability notes](./docs/reliability.md) for diagnostics and validation boundaries, [image export](./docs/image-export.md) for format and resource limits, and [side panel notes](./docs/sidepanel.md) for the integration message boundary.
 
-- 🧹 长会话优化：旧版折叠能力已废弃。ChatGPT Web 的虚拟化列表已经会自动控制 DOM 规模，不再需要插件额外隐藏旧消息。
-- 📦 灵活导出：将全部或选定问答回合导出为 `.json`、`.txt`、`.md` 或自动分页的 `.png` 长图，并可只保留 GPT 回答。
-- 🔍 消息搜索：按关键词搜索当前对话内容，支持高亮和前后跳转；深层消息会通过虚拟化跳转逻辑定位。
-- 📚 Prompt 指令库：支持新增、删除、搜索、分类、排序、导入 JSON、导出 JSON、单击复制。
-- ⚙️ 常用配置：提供原生独立设置弹窗，支持可视化无缝调节各项运行参数并自动持久化。
-- ∑ LaTeX 公式复制：鼠标移入渲染公式可一键复制 LaTeX 源码。
-- 🕒 对话时间线：基于 API 会话数据生成用户消息时间节点，支持预览、节点计数、显示/隐藏、拖拽移动和远端节点跳转。
-- 📁 对话文件夹：在“你的聊天”上方提供极简文件夹管理条，支持新建、重命名、删除、折叠/展开、拖拽归类、移回未分组，并保留原生会话菜单能力。
-- 🌐 多语言支持：当前支持中文和英文，默认跟随浏览器语言自动匹配；若没有匹配项则回退到英文，并支持在设置中手动切换。
-- 🎨 主题同步：工具栏、时间线、Prompt 弹窗和导出选择页跟随 ChatGPT 明暗主题。
-- 🧲 拖拽浮层：工具栏最小化按钮和时间线组件都支持拖拽移动。
+## Supported Sites
 
+- `https://chat.openai.com/*`
+- `https://chatgpt.com/*`
 
-## 安装方式 🧩
+## Browser Support
 
-### Chrome 🌈
+- ✅ `Microsoft Edge` (officially supported)
+- ✅ `Google Chrome` (officially supported)
+- ⚠️ `Firefox` (temporary loading works; full support hardening is planned)
+- ⚠️ `Safari (macOS)` (under evaluation)
 
-1. 打开 `chrome://extensions/`
-2. 打开右上角“开发者模式”
-3. 点击“加载已解压的扩展程序”
-4. 选择当前项目根目录
+## Feature Highlights
 
-### Edge 🌐
+- Long conversation cleanup: deprecated legacy collapse behavior. ChatGPT Web's virtualized list already controls DOM size, so the extension no longer needs to hide older messages.
+- **Side panel workspace:** open the extension action to use Conversation search/timeline, export, response lineage receipts, prompt library, and ChatGPT history search from the browser side panel. The existing floating toolbar remains available as a fallback and for folders, settings, and theme-aware controls.
+- **EdgeFactory read-only integration:** the EdgeFactory side-panel tab connects to ACP/Approval Inbox and Document Vault MCP endpoints via background-only OAuth, projects Attention with `authority_effect: NONE`, reads exact approvals with canonical deep links, proposes captures with provenance/idempotency (or explicitly labelled local drafts), and resolves the bundled deterministic Knowledge index. No approval or execution controls are added.
+- Flexible export: export all or selected conversation turns as `.json`, `.txt`, `.md`, or automatically paginated `.png` long images, with an option to keep only GPT answers.
+- In-page search: search within the current conversation, highlight matches, and jump between results. Deep messages are positioned through the virtualized-jump flow.
+- Prompt library: add, delete, search, categorize, sort, import JSON, export JSON, and copy prompts with one click. The side panel also supports add/delete/copy.
+- Response lineage: copy one complete assistant response with a JSON receipt binding exact bytes, conversation, active branch, parent prompt, message ID, and completion status.
+- History search: search ChatGPT conversation history from the side panel using the signed-in ChatGPT tab and open matching conversations in new tabs.
+- Settings panel: tweak core preferences locally via a native-style modal, supporting real-time variable tuning and auto-persistence.
+- LaTeX formula copy: hover rendered formulas and copy LaTeX source in one click.
+- Timeline navigation: generate user-message timeline nodes from API conversation data, preview them, follow viewport activation, move the timeline panel around, and jump to far nodes.
+- Conversation folders: manage chat folders above the native “Your chats” list without replacing native conversation nodes.
+- English UI: the interface is English-only.
+- Theme sync: the toolbar, timeline, prompt modal, export dialog, and folder UI follow ChatGPT light/dark appearance.
+- Draggable floating UI: the minimized toolbar button and timeline can both be dragged.
 
-1. 打开 `edge://extensions/`
-2. 打开右上角“开发人员模式”
-3. 点击“加载已解压的扩展”
-4. 选择当前项目根目录
+## Installation
 
-### Firefox 🦊
+### Chrome
 
-1. 打开 `about:debugging#/runtime/this-firefox`
-2. 点击“临时载入附加组件”
-3. 选择当前项目根目录下的 [manifest.json](./manifest.json)
+1. Open `chrome://extensions/`
+2. Turn on Developer mode
+3. Click “Load unpacked”
+4. Select the repository root
 
-## 界面示意 🖼️
+### Edge
 
-![插件示意图](./image/image.png)
+1. Open `edge://extensions/`
+2. Turn on Developer mode
+3. Click “Load unpacked”
+4. Select the repository root
 
+### Firefox
 
-## 使用说明 ▶️
+1. Open `about:debugging#/runtime/this-firefox`
+2. Click “Load Temporary Add-on”
+3. Select [manifest.json](./manifest.json) from the repository root
 
-### 1. 工具栏 🧰
+## Screenshot
 
-页面加载后，右下角会显示“ChatGPT 工具”浮层。
+![Extension UI](./image/image.png)
 
-可直接执行的操作包括：
+## How It Works
 
-- `优化长会话` 🧹（旧版功能，已废弃，不再推荐）
-- `恢复隐藏消息` ♻️
-- `导出`（支持全部/指定回合与仅 GPT 回答）📦
-- `Prompt 指令` 📚
-- `显示/隐藏时间线` 🕒
-- `搜索消息` 🔍
-- `常用配置` ⚙️
+### Side Panel
 
-点击“收起”后，工具栏会变成圆形按钮。圆形按钮支持拖拽，拖拽结束后自动贴边，单击可恢复展开 🧲
+Click the extension action while a ChatGPT tab is active to open the side panel.
 
-**隐藏和恢复图标**
+- **Conversation:** shows the active branch title, completeness, and message/user counts. Search and filter messages, click a message to jump to it in the page, and trigger quick export or the full export dialog.
+- **Lineage:** lists visible, complete assistant responses on the active branch. Copy the exact response bytes and/or the JSON lineage receipt. Receipts use conversation API data only; incomplete, paginated, hidden, tool, multi-part, and off-branch responses are refused.
+- **Prompts:** search, copy, add, and delete prompts saved in extension storage.
+- **History:** searches the signed-in ChatGPT account history and opens matching conversations in new tabs.
 
-1. 点击工具栏的「设置」，勾选「隐藏 GPT 悬浮图标」并保存。工具栏和圆形按钮会一起隐藏，刷新后仍然生效。
-2. 在 ChatGPT 标签页打开浏览器的「扩展程序」菜单，点击 **ChatGPT Conversation Toolkit** 即可展开控制面板，无需固定插件。
-3. 收起控制面板后图标仍然隐藏。要恢复圆形按钮，打开「设置」，取消勾选并保存。
+The side panel asks the ChatGPT tab's isolated content script for data through a narrow message protocol. It does not read page DOM, cookies, or tokens directly. If the action fallback is used on a browser without the Side Panel API, the in-page toolbar still opens normally. Reload an already-open ChatGPT tab after updating the extension.
 
-更新插件后，请先刷新已打开的 ChatGPT 页面。
+### Toolbar
 
-工具栏标题下方显示当前状态。底部的项目入口会轮流显示「觉得好用？给项目点亮✨」和「我有优化建议想提！」。点击任一文案都会在新标签页打开 GitHub 项目主页。
+After the page loads, the extension shows a floating toolbar in the bottom-right corner.
 
-### 1.1 多语言 🌐
+Available actions:
 
-- 插件启动时会优先读取用户浏览器语言，并自动匹配当前可用语言。
-- 当前内置语言为：
-  - `简体中文`
-  - `English`
-- 若浏览器语言没有匹配项，插件会默认使用 `English`。
-- 在「设置」中打开「语言」菜单，可手动选择：
-  - `跟随浏览器`
-  - `English`
-  - `简体中文`
-- 手动切换后会立即刷新工具栏、时间线、Prompt 指令库、文件夹管理和状态提示文案，并自动保存你的语言选择 💾
+- Optimize long conversations (legacy, deprecated, no longer recommended)
+- Restore hidden messages
+- Export all or selected turns, with an optional GPT-only filter
+- Open the prompt library
+- Show or hide the timeline
+- Search messages
+- Settings panel
 
-### 2. 长会话优化（已废弃）🧹
+When collapsed, the toolbar becomes a floating button. The button can be dragged and snaps to the nearest edge when released.
 
-- 旧版“优化长会话”会通过隐藏较早消息来减少页面 DOM 数量。
-- 现在 ChatGPT Web 已经使用虚拟化列表，远离视口的消息会由原页面按需挂载和卸载，因此不再需要插件额外折叠长会话。
-- 该功能已废弃，不再作为推荐工作流维护；长会话浏览、搜索和时间线定位应优先使用当前的 API 会话数据与虚拟化跳转逻辑。
-- 如果历史会话曾经被旧版功能隐藏过消息，可使用“恢复隐藏消息”清理旧折叠状态。
+**Hide or restore the button**
 
-### 3. 导出 📦
+1. Open **Settings**, check **Hide the floating GPT button**, and save. Both the toolbar and button disappear and stay hidden across reloads.
+2. On a ChatGPT tab, open your browser’s **Extensions** menu and click **ChatGPT Conversation Toolkit** to open the control panel. Pinning is optional.
+3. The button stays hidden when you collapse the panel. To restore it, open **Settings**, uncheck the option, and save.
 
-- 点击“导出”可选择全部会话或指定问答回合，并可切换为仅导出 GPT 回答。
-- 指定回合模式支持全选、反选、清空、`Shift` 连续选择和分页浏览；选择状态会跨页保留。
-- 底部会实时显示本次包含的回合数和消息数，没有可导出消息时会禁用导出按钮。
-- 可在“常用配置 / 设置”中选择默认导出格式和默认导出内容；格式支持 `.json`、`.txt`、`.md`、`.png`。
-- 导出优先使用 API 会话数据，即使页面当前只挂载了部分虚拟化 DOM，也会尽量导出完整会话 ✅
-- API 数据不可用时会降级为已加载/缓存内容，并在选择页显示不完整提示。
-- 图片文件默认不打包，仍按所选格式导出。在“所选消息中的图片”下拉框中选择“打包这些图片”后，只会导出所选消息里包含的上传、生成、工具输出或正文图片链接；ZIP 含所选格式的聊天文件、这些图片和清单。PNG 格式提供分页长图，Markdown 使用解压后的相对路径。
-- 支持上传图片、生成图片、工具输出图片和 Markdown 图片链接；无法下载的图片会明确标记。下载、缓存和 PNG 解码均有限额，可取消导出。完整说明见[图片导出与内存控制](docs/image-export.md)。
+After updating the extension, refresh any open ChatGPT tabs.
 
-### 4. 搜索 🔍
+The current status appears below the toolbar title. The footer alternates between “Like it? Star the project ✨” and “I have an optimization idea to share!” Both messages open the GitHub project page in a new tab.
 
-- 在工具栏搜索框输入关键词后按回车，或点击搜索按钮开始搜索。
-- 搜索结果会高亮显示 ✨
-- 可以通过“上一条 / 下一条”在匹配结果间跳转。
-- 搜索可命中 API 会话数据中的深层消息；跳转时会等待 ChatGPT 挂载目标 DOM，并用消息 ID 或文本片段确认目标节点。
-- 如果历史会话曾经被旧版长会话折叠隐藏过消息，建议先恢复隐藏消息再搜索。
+### Language Support
 
-### 5. 时间线 🕒
+- The extension ships with an English UI.
+- **Settings → Language** provides `Browser default` and `English`; both resolve to English.
 
-- 时间线位于对话区域左侧。
-- 时间线优先使用 API 会话数据生成用户消息节点，不再只依赖当前 DOM 中已加载的消息。
-- 节点计数格式为：`当前节点/总用户节点数`
-- 鼠标移入节点可预览消息内容 👁️
-- 点击节点会跳转到对应消息；深层节点、首尾节点会通过虚拟化跳转逻辑等待目标 DOM 挂载后再高亮。
-- 页面滚动时，会同步激活当前视口附近的时间节点。
-- 鼠标滚轮可以滚动时间线。
-- 时间线头部支持拖拽移动 🧲
-- 滚动到顶部但没有更多可见消息时：
-  - 若消息已经全部可见，提示 `已经没有消息了`
-  - 若旧版折叠状态仍存在，提示 `请恢复隐藏消息`
+### Long Conversation Cleanup (Deprecated)
 
-### 6. Prompt 指令库 📚
+- The old “Optimize long conversations” action reduced DOM size by hiding older messages.
+- ChatGPT Web now uses a virtualized list, so messages far outside the viewport are mounted and unmounted by the page itself.
+- This feature is deprecated and is no longer part of the recommended workflow. Long-conversation browsing, search, and timeline positioning should rely on API conversation data plus the virtualized-jump flow.
+- If an older extension version previously hid messages in a conversation, use “Restore hidden messages” to clear that legacy collapsed state.
 
-- 点击“Prompt 指令”打开弹窗。
-- 支持：
-  - 搜索标题 / 分类 / 内容 🔎
-  - 按分类筛选 🗂️
-  - 按更新时间、标题、分类排序 ↕️
-  - 新增 Prompt ➕
-  - 删除 Prompt 🗑️
-  - 导入 JSON 📥
-  - 导出 JSON 📤
-  - 单击复制内容 📋
-- 复制成功后会显示提示 ✅
+### Export
 
-### 7. LaTeX 公式复制 ∑
+- “Export” lets you choose the full conversation or selected turns, and optionally export GPT answers only.
+- Selected-turn mode supports select all, invert, clear, `Shift` range selection, and pagination while preserving selections across pages.
+- The footer shows the resulting turn and message counts, and disables export when no messages remain after filtering.
+- Settings control the default export format and content; available formats are `.json`, `.txt`, `.md`, and `.png`.
+- Export prefers API conversation data, so it can still export the full conversation even when only part of the virtualized DOM is mounted.
+- Under “Images in selected messages,” choose “Package these images” to package images found in the messages included in this export; images from unselected messages are not added. The ZIP contains the selected chat format, those image files and a manifest. PNG produces rendered pages; Markdown uses relative image paths.
+- Uploaded images, generated images, tool image outputs and Markdown image links in selected messages are supported. Direct image packaging only contacts the current ChatGPT site or ChatGPT/OpenAI image hosts; third-party image links are never fetched. Missing images are reported explicitly. Downloads, caches and PNG decoding are bounded, and exports can be cancelled. See [image export and resource limits](docs/image-export.md).
+- If API data is unavailable, export falls back to loaded/cached messages and displays a partial-data warning.
 
-- 鼠标移入“渲染后的公式”时，会在公式附近出现 `复制 LaTeX` 按钮。
-- 点击按钮可复制该公式的 LaTeX 源码（不是渲染后的普通文本）。
-- 可在“常用配置”中选择复制格式：纯 LaTeX、Markdown 行内 `$...$`、Markdown 块级 `$$...$$`、LaTeX 行内 `\(...\)` 或 LaTeX 展示 `\[...\]`。
-- 粘贴到 Obsidian 等 Markdown 编辑器时，推荐选择 Markdown 块级格式；默认格式仍为纯 LaTeX。
-- 复制后会在工具栏状态区显示成功/失败提示。
-- 对于 `LaTeX` 代码块，建议优先使用 ChatGPT 原生代码块右侧复制按钮。
+### Search
 
-### 8. 对话文件夹 📁
+- Enter a keyword in the toolbar search box and press Enter, or click the search button.
+- Matches are highlighted in the conversation.
+- Use previous / next navigation to move between results.
+- Search can find deep messages from API conversation data. When jumping, the extension waits for ChatGPT to mount the target DOM and confirms the node by message ID or preview text.
+- If an old collapsed state still hides messages from a previous version, restore hidden messages before searching.
 
-- 文件夹管理条会显示在侧边栏“你的聊天”标题上方。
-- 支持点击 `新建` 创建文件夹。
-- 点击文件夹头可折叠 / 展开当前文件夹下的会话。
-- 点击文件夹右侧菜单可进行：
-  - 重命名 ✏️
-  - 删除 🗑️
-- 支持把未分组会话拖到某个文件夹中。
-- 支持把文件夹内会话拖回 `未分组`。
-- 拖拽命中范围包括：
-  - 文件夹头
-  - 文件夹内会话区域
-  - 文件夹管理的可见会话段空白区域
-- 原生的重命名、归档、更多菜单仍然可用 ✅
-- 文件夹、归类关系和折叠状态会自动持久化，刷新页面后恢复 💾
-- 点击“加载全部”后，插件会读取侧栏后续批次的会话。加载期间会虚化会话与文件夹列表，完成归类后恢复显示及原来的侧栏滚动位置；按钮可取消加载。
+### Timeline
 
-### 9. 常用配置 ⚙️
+- The timeline sits on the left side of the conversation area.
+- It prefers API conversation data to generate user-message nodes, instead of relying only on currently loaded DOM messages.
+- The node counter format is `current/total`.
+- Hover a node to preview the message.
+- Clicking a node jumps to the corresponding message. Deep nodes and first/last nodes use the virtualized-jump flow and are highlighted after the target DOM is mounted.
+- The active timeline node follows page scrolling.
+- The timeline supports wheel scrolling.
+- The timeline panel can be dragged by its header.
+- The timeline is off by default and can be toggled from the toolbar.
+- If you reach the top of the timeline and there are no more visible messages:
+  - it shows `No more messages.` when everything is already visible
+  - it shows `Restore hidden messages first.` if a legacy collapsed state still exists
 
-- 工具栏提供“常用配置”入口，点击可唤出原生风格独立设置弹窗。
-- 支持设置聊天记录导出格式：
+### Prompt Library
+
+- Open it from the toolbar.
+- Supported actions:
+  - search by title, category, or content
+  - filter by category
+  - sort by update time, title, or category
+  - add prompts
+  - delete prompts
+  - import JSON
+  - export JSON
+  - copy content with one click
+- A success toast appears after copying.
+
+### LaTeX Formula Copy
+
+- When you hover a rendered formula, a `Copy LaTeX` button appears near that formula.
+- Clicking it copies the formula's LaTeX source (not rendered plain text).
+- The Settings panel can wrap copied formulas as raw LaTeX, Markdown inline `$...$`, Markdown display `$$...$$`, LaTeX inline `\(...\)`, or LaTeX display `\[...\]`.
+- Markdown display is recommended when pasting into Obsidian or another Markdown editor; raw LaTeX remains the default.
+- Copy success/failure is shown in the toolbar status area.
+- For `LaTeX` code blocks, use ChatGPT's native copy button on the right side of the block.
+
+### Conversation Folders
+
+- Folder controls appear above the sidebar “Your chats” heading.
+- You can create, rename, delete, collapse, and expand folders.
+- You can drag ungrouped conversations into a folder.
+- You can drag conversations back out to `Ungrouped`.
+- Drop targets include:
+  - the folder header
+  - the conversation area inside a folder
+  - blank space inside the visible managed folder segment
+- You can drag folder headers to reorder folders.
+- Folder management only adds local classification and ordering in the sidebar. It does not replace native conversation nodes, so native rename, archive, and other built-in conversation actions remain available.
+- Folder structure, assignments, collapse state, and order are persisted locally and restored after refresh.
+- Click “Load all” to read later native sidebar chat batches. The chat and folder list is blurred while loading, then restored after classification along with the original sidebar scroll position. The button can cancel loading.
+
+### Settings Panel
+
+- Accessed from the toolbar, it provides a native-style sliding modal for extension settings.
+- Allows you to select the chat export format:
   - `.json`
   - `.txt`
   - `.md`
-  - `.png` 长图
-- 支持设置默认导出内容：
-  - `用户提问 + GPT 回答`
-  - `仅 GPT 回答`
-- 支持设置公式复制格式，默认使用纯 LaTeX，并可切换 Markdown 或 LaTeX 定界符包装格式。
-- 修改并点击“保存”后无需刷新页面，配置会即刻生效并自动写入本地存储进行持久化 💾
-- 弹窗原生支持随 ChatGPT 明暗主题动态无缝切换 🎨
+  - `.png` long image
+- Allows you to select the default export content:
+  - user questions + GPT answers
+  - GPT answers only
+- Allows you to choose the formula copy format. Raw LaTeX is the default, with Markdown and LaTeX delimiter-wrapped alternatives.
+- After clicking "Save", changes apply immediately without a page refresh and automatically persist to local storage.
+- The modal natively adapts to the ChatGPT light/dark theme dynamically.
 
-## 请作者喝杯奶茶 🧋
-如果这个插件对你有用，欢迎顺手点个 Star ⭐，真的非常感谢！
+## Support
 
-<img src="./image/收款码.jpg" width="250"/>
+If this project is useful to you, a GitHub Star is appreciated.
 
-## 项目结构 🏗️
+<img src="./image/support-qr.jpg" width="250" alt="Support QR code" />
 
-当前项目已经完成基础模块拆分，`manifest.json` 会按顺序注入以下脚本：
+## Project Structure
+
+The extension is split into small modules and loaded in order by `manifest.json`.
 
 ```text
 core/
@@ -246,48 +262,48 @@ styles.css
 manifest.json
 ```
 
-### 模块职责 🧭
+## Module Overview
 
 - [core/state.js](./core/state.js)
-  - 全局常量、运行时状态、基础配置 🧠
+  Runtime constants, shared state, and base configuration.
 - [core/i18n.js](./core/i18n.js)
-  - 多语言字典、语言检测、语言切换与界面刷新 🌐
+  English UI dictionary, language preference handling, and UI localization refresh.
 - [utils/dom.js](./utils/dom.js)
-  - DOM 读取、消息节点识别、通用拖拽调度 🧩
+  DOM helpers, message node detection, and shared drag scheduling.
 - [utils/storage.js](./utils/storage.js)
-  - 本地持久化、位置和显示状态保存 💾
+  Local persistence for UI state, positions, visibility, and saved data.
 - [ui/theme.js](./ui/theme.js)
-  - ChatGPT 明暗主题识别与同步 🎨
+  ChatGPT theme detection and UI theme synchronization.
 - [ui/toolbar.js](./ui/toolbar.js)
-  - 工具栏、最小化按钮、拖拽交互 🧰
+  Floating toolbar, minimize button, and related drag interactions.
 - [features/collapse.js](./features/collapse.js)
-  - 旧版长会话折叠与恢复逻辑，当前已废弃，仅作为兼容历史折叠状态保留 🧹
+  Deprecated legacy long-conversation collapse and restore behavior, kept only for compatibility with older collapsed states.
 - [features/export.js](./features/export.js)
-  - 会话导出 📦
+  Conversation export.
 - [features/export-selection.js](./features/export-selection.js)
-  - 问答回合选择、角色筛选与分页导出 📋
+  Turn selection, role filtering, pagination, and selective export.
 - [features/export-png-renderer.js](./features/export-png-renderer.js)
-  - 固定宽度 PNG 阅读版式、结构化分页与逐页低内存下载 🖼️
+  Fixed-width PNG reading layout, structure-aware pagination, and sequential low-memory downloads.
 - [features/folders.js](./features/folders.js)
-  - 侧边栏对话文件夹管理、拖拽归类、本地持久化恢复 📁
+  Sidebar folder management, drag classification, folder sorting, and local restore.
 - [features/search.js](./features/search.js)
-  - 消息搜索与跳转 🔍
+  Message search and result navigation.
 - [features/latex-copy.js](./features/latex-copy.js)
-  - 渲染公式悬浮按钮、一键复制 LaTeX 源码 ∑
+  Hover button for rendered formulas and one-click LaTeX source copy.
 - [features/timeline.js](./features/timeline.js)
-  - 时间线渲染、预览、滚动、拖拽、节点同步 🕒
+  Timeline rendering, preview, scrolling, dragging, and active-node synchronization.
 - [features/prompt-library.js](./features/prompt-library.js)
-  - Prompt 指令库读写、筛选、复制、导入导出 📚
+  Prompt library CRUD, filtering, copying, import, and export.
 - [contentScript.js](./contentScript.js)
-  - 启动入口、初始化、DOM 观察器 🚦
+  Bootstrap entry point, initialization, and DOM observer wiring.
 - [styles.css](./styles.css)
-  - 工具栏、时间线、Prompt 弹窗样式 🎨
+  Styles for the toolbar, timeline, prompt modal, and folder UI.
 
-## 可调整配置 ⚙️
+## Configuration
 
-常用配置位于 [core/state.js](./core/state.js)。
+Common settings live in [core/state.js](./core/state.js).
 
-例如：
+Example:
 
 ```js
 const TIMELINE_VISIBLE_NODE_CAPACITY = 10;
@@ -303,17 +319,17 @@ const state = {
 };
 ```
 
-字段说明 📝
+Key fields:
 
-- `keepLatest`：旧版长会话折叠保留的最新消息数量；该折叠功能已废弃
-- `COLLAPSE_AUTO_REOPTIMIZE_BUFFER`：旧版自动再优化缓冲数量；该折叠功能已废弃
-- `TIMELINE_VISIBLE_NODE_CAPACITY`：时间线单屏大致可容纳的节点数
-- `TIMELINE_MAX_NODES`：时间线最大采样节点数
-- `exportFormat`：默认导出格式，支持 `json`、`txt`、`md`、`png`
-- `exportRole`：默认导出内容，支持 `all` 或 `assistant`
-- `latexCopyFormat`：公式复制格式，支持 `raw`、`markdown-inline`、`markdown-block`、`latex-inline`、`latex-display`
+- `keepLatest`: legacy long-conversation cleanup setting; the cleanup feature is deprecated
+- `COLLAPSE_AUTO_REOPTIMIZE_BUFFER`: legacy auto-cleanup buffer; the cleanup feature is deprecated
+- `TIMELINE_VISIBLE_NODE_CAPACITY`: approximate number of timeline nodes visible in one screenful
+- `TIMELINE_MAX_NODES`: maximum sampled timeline node count
+- `exportFormat`: default export format; supports `json`, `txt`, `md`, and `png`
+- `exportRole`: default export content; supports `all` or `assistant`
+- `latexCopyFormat`: formula copy format; supports `raw`, `markdown-inline`, `markdown-block`, `latex-inline`, and `latex-display`
 
-## 导出的会话 JSON 格式 📦
+## Exported Conversation JSON
 
 ```json
 {
@@ -328,35 +344,35 @@ const state = {
     {
       "index": 1,
       "role": "user",
-      "text": "你的消息"
+      "text": "Your message"
     },
     {
       "index": 2,
       "role": "assistant",
-      "text": "ChatGPT 的消息"
+      "text": "ChatGPT response"
     }
   ]
 }
 ```
 
-字段说明 🧾
+Field notes:
 
-- `exportedAt`：导出时间，ISO 8601 格式
-- `url`：当前会话页面地址
-- `messageCount`：导出的消息数量
-- `messages`：消息数组
-- `messages[].index`：消息顺序
-- `messages[].role`：消息角色，通常为 `user` 或 `assistant`
-- `messages[].text`：消息文本内容
-- `exportScope`：导出范围，`all` 或 `selected`
-- `roleFilter`：角色筛选，`all` 或 `assistant`
-- `sourceMessageCount`：筛选前的消息数量
-- `selectedTurnCount`：本次包含的问答回合数
-- `messages[].sourceIndex`：部分导出时，消息在原会话中的顺序
+- `exportedAt`: export timestamp in ISO 8601 format
+- `url`: current conversation URL
+- `messageCount`: total exported message count
+- `messages`: message array
+- `messages[].index`: message order
+- `messages[].role`: usually `user` or `assistant`
+- `messages[].text`: plain text content
+- `exportScope`: export range, either `all` or `selected`
+- `roleFilter`: role filter, either `all` or `assistant`
+- `sourceMessageCount`: message count before filtering
+- `selectedTurnCount`: number of included conversation turns
+- `messages[].sourceIndex`: original conversation position for filtered exports
 
-## Prompt 指令库 JSON 格式 📚
+## Prompt Library JSON
 
-Prompt 指令库导出为对象格式：
+The prompt library exports as an object:
 
 ```json
 {
@@ -365,9 +381,9 @@ Prompt 指令库导出为对象格式：
   "prompts": [
     {
       "id": "c94f7299-40f3-4f95-a9f7-0ff93029a3f8",
-      "title": "日报总结",
-      "category": "办公",
-      "content": "请将今天工作整理为日报，按完成项、风险、计划输出。",
+      "title": "Daily Summary",
+      "category": "Work",
+      "content": "Summarize today’s work by completed items, risks, and next steps.",
       "createdAt": 1741576200000,
       "updatedAt": 1741576200000
     }
@@ -375,76 +391,80 @@ Prompt 指令库导出为对象格式：
 }
 ```
 
-字段说明 🧾
+Field notes:
 
-- `version`：格式版本，当前为 `1`
-- `updatedAt`：整个 Prompt 库的更新时间
-- `prompts`：Prompt 数组
-- `prompts[].id`：唯一 ID
-- `prompts[].title`：标题
-- `prompts[].category`：分类
-- `prompts[].content`：正文
-- `prompts[].createdAt`：创建时间戳
-- `prompts[].updatedAt`：更新时间戳
+- `version`: format version, currently `1`
+- `updatedAt`: library-level update timestamp
+- `prompts`: prompt array
+- `prompts[].id`: unique ID
+- `prompts[].title`: title
+- `prompts[].category`: category
+- `prompts[].content`: prompt body
+- `prompts[].createdAt`: creation timestamp
+- `prompts[].updatedAt`: update timestamp
 
-### 导入兼容格式 🔄
+### Supported Import Shapes
 
-支持两种格式：
+The library supports two import shapes:
 
-#### 1. 对象格式 ✅
+#### Object shape
 
 ```json
 {
   "prompts": [
     {
-      "title": "代码评审",
-      "category": "开发",
-      "content": "请按严重级别列出问题并给修复建议。"
+      "title": "Code Review",
+      "category": "Development",
+      "content": "List issues by severity and suggest fixes."
     }
   ]
 }
 ```
 
-#### 2. 数组格式 ✅
+#### Array shape
 
 ```json
 [
   {
-    "title": "需求拆解",
-    "category": "产品",
-    "content": "请拆解为任务并给出优先级和验收标准。"
+    "title": "Requirement Breakdown",
+    "category": "Product",
+    "content": "Break this down into tasks with priorities and acceptance criteria."
   }
 ]
 ```
 
-导入规则 📥
+Import rules:
 
-- `content` 为空的记录会被忽略
-- `title` 为空时会自动根据正文生成标题
-- `category` 为空时自动归类为 `未分类`
-- 重复项按 `title + category + content` 去重，比较时不区分大小写
+- records with empty `content` are ignored
+- empty `title` values are generated from the content
+- empty `category` values fall back to `Uncategorized`
+- duplicates are removed using `title + category + content`, case-insensitive
 
-## 开发说明 🛠️
+## Development Notes
 
-- 当前项目不依赖打包器。
-- 修改脚本后，浏览器扩展页重新加载插件即可生效。
-- 内容脚本的执行顺序由 [manifest.json](./manifest.json) 中 `content_scripts.js` 数组控制。
+- This project does not use a bundler.
+- After changing scripts, reload the extension from the browser extensions page.
+- Script execution order is defined by the `content_scripts.js` array in [manifest.json](./manifest.json).
 
-## 已知限制 ⚠️
+## Known Limitations
 
-- 时间线和搜索优先使用 API 会话数据，因此可以覆盖更完整的会话内容。
-- 跳转仍依赖 ChatGPT Web 虚拟化列表最终挂载目标 DOM；插件会自动重试定位，但如果 ChatGPT 页面结构大幅变更，可能需要重新适配。
-- 旧版长会话折叠已废弃；若历史折叠状态仍存在，需要先恢复隐藏消息再执行页面内定位。
-- LaTeX 复制功能主要针对渲染后的公式节点；`LaTeX` 代码块复制建议使用 ChatGPT 原生复制按钮。
-- 文件夹管理基于当前 ChatGPT 侧边栏 DOM 结构实现，本地保存分类关系，不会同步到 ChatGPT 服务端。
-- 不同 ChatGPT 页面版本可能调整 DOM 结构，少数选择器可能需要跟进适配。
+- Timeline and search prefer API conversation data, so they can cover more of the full conversation.
+- Jumping still depends on ChatGPT Web eventually mounting the target DOM. The extension retries automatically, but major ChatGPT DOM changes may require selector updates.
+- Long-conversation cleanup is deprecated. If a legacy collapsed state still exists, restore hidden messages before in-page positioning.
+- LaTeX copy mainly targets rendered formula nodes. For `LaTeX` code blocks, use ChatGPT's native copy button.
+- Folder management depends on the current ChatGPT sidebar DOM structure and stores classification locally. It does not sync to the ChatGPT service.
+- ChatGPT DOM changes may require selector updates over time.
 
-## License 📄
+## Maintainer
 
-本项目采用 [MIT License](./LICENSE)。
+This project is currently maintained by `bujue3709` as the sole active maintainer.
 
-这意味着你可以在遵守 MIT 许可证文本保留要求的前提下，自由使用、复制、修改、发布、分发，且允许商业使用与再分发。
+## License
 
-### 非许可说明 🏷️
+This project is licensed under the [MIT License](./LICENSE).
 
-为避免误导，请不要错误表示原项目名称、作者身份或品牌归属；如果你分发的是修改版或非官方版本，建议明确标注。此说明仅用于避免误导，不构成额外的许可证限制。
+You are free to use, modify, publish, distribute, and sell copies of the software as allowed by MIT, provided the license notice is kept with the software.
+
+### Non-license Note
+
+Please do not misrepresent the original project name, authorship, or branding. If you distribute a modified or unofficial version, label it clearly. This note is only to prevent confusion and does not add extra license restrictions.

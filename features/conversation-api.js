@@ -34,6 +34,8 @@ const conversationAccessState = {
   sessionStatus: 0,
   sessionPath: "",
   sessionAt: 0,
+  accountKey: "",
+  signedOut: false,
 };
 const conversationRequestInflight = new Map();
 
@@ -117,6 +119,41 @@ const clearExportApiDiagnostics = () => {
 
 const isExportApiChallengeResponse = (response) =>
   response?.headers?.get?.("cf-mitigated") === "challenge";
+
+const computeConversationAccountKey = async (identity) => {
+  const value = typeof identity === "string" ? identity.trim() : "";
+  if (!value) {
+    return "";
+  }
+  if (
+    typeof crypto !== "undefined" &&
+    crypto?.subtle?.digest &&
+    typeof TextEncoder !== "undefined"
+  ) {
+    try {
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(value),
+      );
+      return (
+        "sha256:" +
+        Array.from(new Uint8Array(digest), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("")
+      );
+    } catch (error) {
+      // Fall through to the deterministic non-cryptographic key.
+    }
+  }
+  let left = 0x811c9dc5;
+  let right = 0x01000193;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    left = Math.imul(left ^ code, 0x01000193) >>> 0;
+    right = Math.imul(right ^ code, 0x9e3779b1) >>> 0;
+  }
+  return `hash:${left.toString(16)}${right.toString(16)}`;
+};
 
 const parseExportApiRetryAfterMs = (value) => {
   if (!value) {
@@ -485,6 +522,7 @@ const getExportApiAccessToken = async (options = {}) => {
   exportApiAccessTokenPromise = (async () => {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), EXPORT_API_SESSION_TIMEOUT_MS);
+    conversationAccessState.signedOut = false;
     const sessionUrl = new URL("/api/auth/session", window.location.origin).toString();
     const startedAt = Date.now();
     try {
@@ -522,6 +560,10 @@ const getExportApiAccessToken = async (options = {}) => {
         // A refused session endpoint does not imply the conversation endpoint is
         // refused: record it, back off from the session endpoint, and let the
         // caller continue with cookies only.
+        if (response.status === 401) {
+          conversationAccessState.signedOut = true;
+          conversationAccessState.accountKey = "";
+        }
         conversationAccessState.sessionBlocked = true;
         conversationAccessState.sessionStatus = response.status;
         conversationAccessState.sessionPath = getConversationApiDiagnosticPath(sessionUrl);
@@ -563,6 +605,8 @@ const getExportApiAccessToken = async (options = {}) => {
       const session = await response.json();
       const accessToken = session?.accessToken || session?.access_token || "";
       if (typeof accessToken !== "string" || accessToken.length < 20) {
+        conversationAccessState.signedOut = true;
+        conversationAccessState.accountKey = "";
         recordExportApiDiagnostic({
           category: "session",
           url: sessionUrl,
@@ -576,6 +620,18 @@ const getExportApiAccessToken = async (options = {}) => {
           { fallbackAllowed: true, url: sessionUrl },
         );
       }
+      const accountIdentity =
+        session?.user?.id ||
+        session?.user?.email ||
+        session?.user?.username ||
+        session?.account?.id ||
+        session?.accountId ||
+        session?.account_id ||
+        "";
+      conversationAccessState.accountKey = await computeConversationAccountKey(
+        accountIdentity || accessToken,
+      );
+      conversationAccessState.signedOut = false;
       recordExportApiDiagnostic({
         category: "session",
         url: sessionUrl,
@@ -613,6 +669,34 @@ const getExportApiAccessToken = async (options = {}) => {
   });
 
   return exportApiAccessTokenPromise;
+};
+
+const getConversationCacheAccountAccess = async () => {
+  try {
+    const accessToken = await getExportApiAccessToken();
+    if (conversationAccessState.accountKey) {
+      return {
+        authorized: true,
+        accountKey: conversationAccessState.accountKey,
+        signedOut: false,
+      };
+    }
+    conversationAccessState.accountKey = await computeConversationAccountKey(accessToken);
+    return {
+      authorized: Boolean(conversationAccessState.accountKey),
+      accountKey: conversationAccessState.accountKey,
+      signedOut: false,
+    };
+  } catch (error) {
+    return {
+      authorized: false,
+      accountKey: "",
+      signedOut:
+        conversationAccessState.signedOut === true ||
+        error?.status === 401 ||
+        conversationAccessState.sessionStatus === 401,
+    };
+  }
 };
 
 const getAuthenticatedExportApiHeaders = async (url, headers = {}) => {
@@ -1101,24 +1185,6 @@ const fetchConversationById = async (conversationId, options = {}) => {
 };
 
 const fetchConversationByIdCandidatesInternal = async (candidates, options = {}) => {
-  if (!options.skipCaptured && typeof getCapturedConversationApiResponse === "function") {
-    for (const conversationId of candidates) {
-      const captured = getCapturedConversationApiResponse([conversationId]);
-      if (!captured?.data) {
-        continue;
-      }
-      const completeness = assessConversationCompleteness(captured.data, {
-        source: "captured-page-response",
-      });
-      if (completeness.complete) {
-        return {
-          ...captured,
-          completeness,
-        };
-      }
-    }
-  }
-
   let lastError = null;
   /*
    * Only the plain conversation endpoint is tried first: `include_full_conversation`
@@ -1196,7 +1262,6 @@ const getConversationRequestKey = (candidates, options = {}) =>
     options.fullConversationOnly ? "full" : options.legacyOnly ? "legacy" : "any",
     options.timeoutMs ?? EXPORT_API_TIMEOUT_MS,
     options.retries ?? EXPORT_API_RETRY_COUNT,
-    options.skipCaptured ? "network" : "capture-or-network",
   ].join("|");
 
 const awaitPromiseWithSignal = (promise, signal) => {
@@ -1234,6 +1299,92 @@ const awaitPromiseWithSignal = (promise, signal) => {
 
 /* A consumer can detach without interrupting other readers. Once nobody is
  * waiting, abort the underlying fetch and stop pagination too. */
+const searchConversationHistory = async (query, options = {}) => {
+  const normalizedQuery = typeof query === "string" ? query.trim() : "";
+  if (!normalizedQuery) {
+    throw new ExportApiError("QUERY_REQUIRED", "Enter a history search query.", {
+      fallbackAllowed: false,
+    });
+  }
+  const endpoint = new URL("/backend-api/conversations/search", window.location.origin);
+  endpoint.searchParams.set("query", normalizedQuery);
+  if (options.cursor) endpoint.searchParams.set("cursor", String(options.cursor));
+  if (Number.isFinite(options.limit) && options.limit > 0) {
+    endpoint.searchParams.set("limit", String(Math.min(Math.floor(options.limit), 50)));
+  }
+  const headers = await getAuthenticatedExportApiHeaders(endpoint.toString(), {});
+  const controller = new AbortController();
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    Number.isFinite(options.timeoutMs) ? options.timeoutMs : EXPORT_API_TIMEOUT_MS,
+  );
+  try {
+    const response = await fetch(endpoint.toString(), {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        ...headers,
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const code = response.status === 401
+        ? "ACCESS_UNAUTHORIZED"
+        : response.status === 429
+          ? "RATE_LIMITED"
+          : "HISTORY_SEARCH_FAILED";
+      throw new ExportApiError(code, `ChatGPT history search returned HTTP ${response.status}.`, {
+        status: response.status,
+        fallbackAllowed: false,
+        url: endpoint.pathname,
+      });
+    }
+    const data = await response.json();
+    const rawItems = Array.isArray(data?.items)
+      ? data.items
+      : Array.isArray(data?.conversations)
+        ? data.conversations
+        : [];
+    const items = rawItems.map((item) => {
+      const conversationId = String(item?.conversation_id || item?.id || "").trim();
+      if (!conversationId) return null;
+      const rawUpdated = item?.update_time ?? item?.updated_at ?? null;
+      let updatedAt = null;
+      if (typeof rawUpdated === "number" && Number.isFinite(rawUpdated)) {
+        const milliseconds = rawUpdated > 100000000000 ? rawUpdated : rawUpdated * 1000;
+        updatedAt = new Date(milliseconds).toISOString();
+      } else if (typeof rawUpdated === "string" && rawUpdated.trim()) {
+        updatedAt = rawUpdated;
+      }
+      return {
+        conversationId,
+        title: String(item?.title || "Untitled conversation"),
+        snippet: String(item?.snippet || item?.matched_text || item?.preview || ""),
+        updatedAt,
+        archived: Boolean(item?.archived || item?.is_archived),
+      };
+    }).filter(Boolean);
+    const cursor = typeof data?.cursor === "string" ? data.cursor : "";
+    return {
+      query: normalizedQuery,
+      items,
+      cursor,
+      hasMore: Boolean(cursor),
+    };
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new ExportApiError("TIMEOUT", "ChatGPT history search timed out.", {
+        fallbackAllowed: false,
+      });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
 const fetchConversationByIdCandidates = async (conversationIds, options = {}) => {
   if (options.signal?.aborted) throw new ExportApiError("CANCELLED", "Conversation export cancelled.", { fallbackAllowed: false });
   const candidates = getNormalizedConversationIdCandidates(conversationIds);

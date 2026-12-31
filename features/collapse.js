@@ -5,7 +5,7 @@ const COLLAPSE_AUTO_APPLY_DELAY_MS = 180;
 const COLLAPSE_ARCHIVE_CHECK_DELAY_MS = 240;
 const COLLAPSE_ARCHIVE_CHECK_RETRIES = 6;
 const COLLAPSE_ARCHIVE_TRIGGER_WINDOW_MS = 2200;
-const COLLAPSE_ARCHIVE_ACTION_TEXTS = ["archive", "archived", "归档"];
+const COLLAPSE_ARCHIVE_ACTION_TEXTS = ["archive", "archived"];
 const COLLAPSE_AUTO_MEMORY_ENABLED = false;
 
 const getUncollapsedMessageNodes = () =>
@@ -80,7 +80,7 @@ const hydrateCollapseMemory = () => {
   if (collapseMemoryState.loaded) {
     return;
   }
-  setCollapseMemorySnapshot(loadCollapseMemorySnapshot());
+  // Collapse memory lives only in extension storage; hydrate asynchronously.
 };
 
 const persistCollapseMemory = () => {
@@ -112,6 +112,9 @@ const pruneCollapseMemoryEntries = (now = Date.now()) => {
 const hydrateCollapseMemoryFromExtension = async () => {
   const extensionSnapshot = await loadCollapseMemorySnapshotFromExtension();
   if (!extensionSnapshot) {
+    if (!collapseMemoryState.loaded) {
+      setCollapseMemorySnapshot(null);
+    }
     return;
   }
 
@@ -508,7 +511,7 @@ const collapseOldMessages = (options = {}) => {
 
   const toCollapse = nodes.slice(0, nodes.length - state.keepLatest);
 
-  // 记录第一个保留的节点作为锚点
+  // Record the first retained node as an anchor
   const firstKeptNode = nodes[nodes.length - state.keepLatest];
   state.anchorNode = firstKeptNode;
   state.anchorParent = firstKeptNode?.parentNode;
@@ -524,7 +527,7 @@ const collapseOldMessages = (options = {}) => {
 
   toCollapse.forEach((node) => softCollapseMessageNode(node));
 
-  // 清除搜索状态和高亮
+  // Clear search state and highlights
   clearTextHighlights();
   clearSearchHighlight();
   state.searchQuery = "";
@@ -566,47 +569,47 @@ const restoreMessages = (options = {}) => {
     return false;
   }
 
-  // 保存当前滚动位置：记录当前可见的第一个消息节点
+  // Save the current scroll position: record the first visible message node
   const visibleNodes = getMessageNodes();
   let anchorElement = null;
   let anchorOffsetTop = 0;
 
   if (visibleNodes.length > 0) {
-    // 找到当前视口中可见的第一个消息节点（部分可见也算）
+    // Find the first message node visible in the viewport (partially visible counts)
     for (const node of visibleNodes) {
       const rect = node.getBoundingClientRect();
-      // 消息部分可见：底部在视口内，顶部在视口内或上方
+      // Partially visible message: bottom is in the viewport, top is in or above it
       if (rect.bottom > 0 && rect.top < window.innerHeight) {
         anchorElement = node;
         anchorOffsetTop = rect.top;
         break;
       }
     }
-    // 如果没找到，使用第一个节点
+    // If none is found, use the first node
     if (!anchorElement) {
       anchorElement = visibleNodes[0];
       anchorOffsetTop = anchorElement.getBoundingClientRect().top;
     }
   }
 
-  // 使用锚点恢复：将所有隐藏的节点按顺序插入到锚点之前
+  // Restore using the anchor: insert all hidden nodes before the anchor in order
   state.collapsedNodes.forEach(({ node, parent, soft }) => {
     if (soft || isToolkitCollapsedMessageNode(node)) {
       restoreSoftCollapsedMessageNode(node);
     } else if (state.anchorNode && state.anchorParent?.contains(state.anchorNode)) {
       state.anchorParent.insertBefore(node, state.anchorNode);
     } else if (parent) {
-      // 如果锚点不存在，尝试添加到原父节点
+      // If the anchor is missing, try appending to the original parent
       parent.appendChild(node);
     }
   });
 
-  // 恢复后，滚动回之前可见的消息位置
+  // After restoring, scroll back to the previously visible message position
   if (anchorElement) {
     requestAnimationFrame(() => {
       const newRect = anchorElement.getBoundingClientRect();
       const scrollDelta = newRect.top - anchorOffsetTop;
-      // 检测 ChatGPT 实际滚动容器（通常是 main 内的可滚动 div，而非 window）
+      // Detect ChatGPT's actual scroll container (usually a scrollable div inside main, not window)
       let scrollContainer = null;
       const scrollRoot =
         typeof resolveConversationScrollRoot === "function"

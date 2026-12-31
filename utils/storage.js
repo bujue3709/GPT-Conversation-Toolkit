@@ -90,20 +90,35 @@ const loadMinimizedPosition = () => {
   }
 };
 
-const saveFolderSnapshot = (snapshot) => {
+const clearLegacyPageStorage = (key) => {
   try {
-    localStorage.setItem(FOLDER_LOCAL_FALLBACK_KEY, JSON.stringify(snapshot));
+    localStorage.removeItem(key);
   } catch (error) {
-    // Ignore storage write failures.
+    // Ignore storage cleanup failures.
   }
+};
 
+const readLegacyPageSnapshot = (key) => {
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored === null) {
+      return null;
+    }
+    const parsed = JSON.parse(stored);
+    return { value: parsed };
+  } catch (error) {
+    clearLegacyPageStorage(key);
+    return null;
+  }
+};
+
+const saveExtensionSnapshot = (key, snapshot) => {
   const storageArea = getExtensionStorageArea();
   if (!storageArea) {
     return;
   }
-
   try {
-    storageArea.set({ [FOLDER_STORAGE_KEY]: snapshot }, () => {
+    storageArea.set({ [key]: snapshot }, () => {
       void chrome?.runtime?.lastError;
     });
   } catch (error) {
@@ -111,91 +126,62 @@ const saveFolderSnapshot = (snapshot) => {
   }
 };
 
-const loadFolderSnapshot = () => {
-  try {
-    const stored = localStorage.getItem(FOLDER_LOCAL_FALLBACK_KEY);
-    if (!stored) {
-      return null;
+const loadExtensionSnapshotWithLegacyMigration = (storageKey, legacyKey) =>
+  new Promise((resolve) => {
+    const storageArea = getExtensionStorageArea();
+    if (!storageArea) {
+      resolve(null);
+      return;
     }
-    return JSON.parse(stored);
-  } catch (error) {
-    return null;
-  }
+
+    try {
+      storageArea.get([storageKey], (result) => {
+        if (chrome?.runtime?.lastError) {
+          resolve(null);
+          return;
+        }
+        const stored = result?.[storageKey];
+        if (stored !== undefined && stored !== null && stored !== "") {
+          clearLegacyPageStorage(legacyKey);
+          resolve(stored);
+          return;
+        }
+        const legacy = readLegacyPageSnapshot(legacyKey);
+        if (!legacy) {
+          clearLegacyPageStorage(legacyKey);
+          resolve(null);
+          return;
+        }
+        storageArea.set({ [storageKey]: legacy.value }, () => {
+          if (!chrome?.runtime?.lastError) {
+            clearLegacyPageStorage(legacyKey);
+          }
+          resolve(legacy.value);
+        });
+      });
+    } catch (error) {
+      resolve(null);
+    }
+  });
+
+const saveFolderSnapshot = (snapshot) => {
+  saveExtensionSnapshot(FOLDER_STORAGE_KEY, snapshot);
 };
 
 const loadFolderSnapshotFromExtension = () =>
-  new Promise((resolve) => {
-    const storageArea = getExtensionStorageArea();
-    if (!storageArea) {
-      resolve(null);
-      return;
-    }
-
-    try {
-      storageArea.get([FOLDER_STORAGE_KEY], (result) => {
-        if (chrome?.runtime?.lastError) {
-          resolve(null);
-          return;
-        }
-        resolve(result?.[FOLDER_STORAGE_KEY] || null);
-      });
-    } catch (error) {
-      resolve(null);
-    }
-  });
+  loadExtensionSnapshotWithLegacyMigration(
+    FOLDER_STORAGE_KEY,
+    FOLDER_LOCAL_FALLBACK_KEY,
+  );
 
 const saveCollapseMemorySnapshot = (snapshot) => {
-  try {
-    localStorage.setItem(COLLAPSE_MEMORY_LOCAL_FALLBACK_KEY, JSON.stringify(snapshot));
-  } catch (error) {
-    // Ignore storage write failures.
-  }
-
-  const storageArea = getExtensionStorageArea();
-  if (!storageArea) {
-    return;
-  }
-
-  try {
-    storageArea.set({ [COLLAPSE_MEMORY_STORAGE_KEY]: snapshot }, () => {
-      void chrome?.runtime?.lastError;
-    });
-  } catch (error) {
-    // Ignore storage write failures.
-  }
-};
-
-const loadCollapseMemorySnapshot = () => {
-  try {
-    const stored = localStorage.getItem(COLLAPSE_MEMORY_LOCAL_FALLBACK_KEY);
-    if (!stored) {
-      return null;
-    }
-    return JSON.parse(stored);
-  } catch (error) {
-    return null;
-  }
+  saveExtensionSnapshot(COLLAPSE_MEMORY_STORAGE_KEY, snapshot);
 };
 
 const loadCollapseMemorySnapshotFromExtension = () =>
-  new Promise((resolve) => {
-    const storageArea = getExtensionStorageArea();
-    if (!storageArea) {
-      resolve(null);
-      return;
-    }
-
-    try {
-      storageArea.get([COLLAPSE_MEMORY_STORAGE_KEY], (result) => {
-        if (chrome?.runtime?.lastError) {
-          resolve(null);
-          return;
-        }
-        resolve(result?.[COLLAPSE_MEMORY_STORAGE_KEY] || null);
-      });
-    } catch (error) {
-      resolve(null);
-    }
-  });
+  loadExtensionSnapshotWithLegacyMigration(
+    COLLAPSE_MEMORY_STORAGE_KEY,
+    COLLAPSE_MEMORY_LOCAL_FALLBACK_KEY,
+  );
 
 

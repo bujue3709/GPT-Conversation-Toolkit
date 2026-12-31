@@ -14,7 +14,6 @@ let filenameBuildCalls = 0;
 const downloads = [];
 const statuses = [];
 const drawnText = [];
-let activeLocale = "en";
 
 const createContext2d = () => ({
   font: "400 25px sans-serif",
@@ -113,9 +112,8 @@ const sandbox = {
   t(key, params = {}) {
     const messages = {
       en: { "png.watermark": "Exported by {project}" },
-      "zh-CN": { "png.watermark": "由 {project} 导出" },
     };
-    const template = messages[activeLocale]?.[key] || key;
+    const template = messages.en[key] || key;
     return template.replace(/\{(\w+)\}/g, (match, name) => params[name] ?? match);
   },
   createExportArchiveSink: async (filename) => ({ filename }),
@@ -146,9 +144,6 @@ const api = sandbox.__pngTestApi;
 assert.equal(api.getPngWatermarkParts().prefix, "Exported by ");
 assert.equal(api.getPngWatermarkParts().project, "GPT-Conversation-Toolkit");
 assert.equal(api.getPngWatermarkParts().suffix, "");
-activeLocale = "zh-CN";
-assert.equal(api.getPngWatermarkParts().prefix, "由 ");
-assert.equal(api.getPngWatermarkParts().suffix, " 导出");
 
 const blocks = api.parsePngMarkdownBlocks([
   "# Heading",
@@ -229,7 +224,6 @@ assert.ok(
 assert.equal(api.buildConversationPngFilename(longPayload, 0, longPages.length), "chatgpt-renderer-test-2026-09-17-part-01.png");
 
 (async () => {
-  activeLocale = "zh-CN";
   drawnText.length = 0;
   filenameBuildCalls = 0;
   const result = await api.exportConversationPng(longPayload);
@@ -242,9 +236,8 @@ assert.equal(api.buildConversationPngFilename(longPayload, 0, longPages.length),
   assert.equal(filenameBuildCalls, 2, "all PNG parts must share one timestamped base filename");
   assert.ok(statuses.some((entry) => entry.key === "status.pngGeneratingPage"));
   assert.equal(statuses.at(-1).key, "status.pngDoneMultiple");
-  assert.ok(drawnText.includes("由 "));
+  assert.ok(drawnText.includes("Exported by "));
   assert.ok(drawnText.includes("GPT-Conversation-Toolkit"));
-  assert.ok(drawnText.includes(" 导出"));
 
   downloads.length = 0;
   encodeAttempt = 0;

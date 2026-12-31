@@ -190,6 +190,20 @@ test("without an index the loaded turns are partial and a refresh is attempted",
   assert.equal(fixture.state.countPartial, true);
 });
 
+test("a failed index keeps three mounted user turns partial without pending or polling", () => {
+  const fixture = createFixture({
+    index: null,
+    liveIds: ["u1", "u2", "u3"],
+    indexStatus: "failed",
+  });
+
+  const sources = fixture.get();
+  assert.equal(sources.length, 3);
+  assert.equal(fixture.state.countPartial, true);
+  assert.equal(fixture.state.countPending, false);
+  assert.equal(fixture.timers.length, 0);
+});
+
 test("a blocked conversation is reported as unavailable, not as a full timeline", () => {
   const fixture = createFixture({ index: null, liveIds: ["u1"], blocked: true });
 

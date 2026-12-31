@@ -56,6 +56,11 @@ test("index storage roundtrip retains image sources privately and preserves inte
     timelineState: { visible: false },
     getStrictConversationIdCandidates: () => ["conversation-1"],
     getExtensionStorageArea: () => ({ get: (_, callback) => callback({ conversationIndexCache: stored }) }),
+    getConversationCacheAccountAccess: async () => ({
+      authorized: true,
+      accountKey: "account-1",
+      signedOut: false,
+    }),
   });
   ctx.window.addEventListener = () => {};
   vm.runInContext(source("features/conversation-index.js"), ctx);
@@ -67,7 +72,7 @@ test("index storage roundtrip retains image sources privately and preserves inte
       },
     } },
   };
-  stored = JSON.parse(run("JSON.stringify({schema:2,byId:{'conversation-1':buildConversationIndexCacheEntry(buildConversationIndexFromApiResponse(data)).entry}})"));
+  stored = JSON.parse(run("JSON.stringify({schema:3,accountKey:'account-1',byId:{'conversation-1':buildConversationIndexCacheEntry(buildConversationIndexFromApiResponse(data)).entry}})"));
   assert.equal(stored.byId["conversation-1"].messages[0].images[0].source, "sediment://file-one");
   await run("restoreConversationIndexFromCache('conversation-1')");
   assert.equal(run("conversationIndexState.messages[0].images[1].source"), "file-service://file-two");
@@ -373,7 +378,7 @@ test("image resolver uses same-origin auth and does not send bearer tokens to im
       if (calls.length === 1)
         return new Response(
           JSON.stringify({
-            download_url: "https://cdn.example.test/image.png?signed=fixture",
+            download_url: "https://files.oaiusercontent.com/image.png?signed=fixture",
           }),
           { headers: { "content-type": "application/json" } },
         );
@@ -391,6 +396,41 @@ test("image resolver uses same-origin auth and does not send bearer tokens to im
   assert.equal(calls[0].options.headers.Authorization, "Bearer synthetic-test");
   assert.equal(calls[1].options.headers, undefined);
   assert.equal(calls[1].options.credentials, "omit");
+  assert.equal(calls[1].options.referrerPolicy, "no-referrer");
+});
+
+test("untrusted third-party image hosts are never fetched", async () => {
+  const calls = [];
+  const { run } = setup({
+    fetch: async (url) => {
+      calls.push(String(url));
+      throw new Error("unexpected fetch");
+    },
+  });
+  await assert.rejects(
+    run("fetchExportImage(makeExportImage('https://tracking.example/pixel.png?signed=id'),{})"),
+    /untrusted host/,
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("image resolver rejects untrusted download URLs", async () => {
+  const calls = [];
+  const { run } = setup({
+    getAuthenticatedExportApiHeaders: async () => ({}),
+    fetch: async (url) => {
+      calls.push(String(url));
+      return new Response(
+        JSON.stringify({ download_url: "https://tracking.example/pixel.png?signed=id" }),
+        { headers: { "content-type": "application/json" } },
+      );
+    },
+  });
+  await assert.rejects(
+    run("fetchExportImage(makeExportImage('sediment://file-fixture'),{})"),
+    /Invalid image download URL/,
+  );
+  assert.equal(calls.length, 1);
 });
 
 test("conversation variants are bounded while rate limiting stops immediately", async () => {
@@ -418,7 +458,7 @@ test("blocked image access stops later requests but preserves selected text in p
     updateStatusByKey: () => {},
     downloadExportFile: value => { download = value.content; },
   });
-  await run(`exportConversationImageArchive({includeImages:true,messages:[{index:1,role:'assistant',text:'Keep this text',images:[makeExportImage('https://example.test/a.png'),makeExportImage('https://example.test/b.png'),makeExportImage('https://example.test/c.png'),makeExportImage('https://example.test/d.png')]}]}, {format:'md'})`);
+  await run(`exportConversationImageArchive({includeImages:true,messages:[{index:1,role:'assistant',text:'Keep this text',images:[makeExportImage('https://files.oaiusercontent.com/a.png'),makeExportImage('https://files.oaiusercontent.com/b.png'),makeExportImage('https://files.oaiusercontent.com/c.png'),makeExportImage('https://files.oaiusercontent.com/d.png')]}]}, {format:'md'})`);
   assert.equal(requests, 2, "only the already-started bounded batch may reach the server");
   const files = fflate.unzipSync(new Uint8Array(await download.arrayBuffer()));
   assert(files['conversation.md']);
@@ -431,4 +471,121 @@ test("explicit Cloudflare challenge stops image access without reading HTML", ()
   const {ctx, run} = setup();
   ctx.response = new Response('challenge', {headers:{'cf-mitigated':'challenge'}});
   assert.throws(() => run('checkExportImageAccess(response)'), error => error.stopImageRequests === true);
+});
+
+test("abandoned OPFS preview directories are removed only with a verified ownership marker", async () => {
+  const { run, ctx } = setup();
+  const staleAt = Date.now() - 2 * 24 * 60 * 60 * 1000;
+  const validId = "11111111-2222-4333-8444-555555555555";
+  const names = {
+    valid: `chatgpt-toolkit-export-${staleAt}-${validId}`,
+    fresh: `chatgpt-toolkit-export-${Date.now()}-${validId}`,
+    wrongOwner: `chatgpt-toolkit-export-${staleAt}-22222222-2222-4222-8222-222222222222`,
+    wrongDirectory: `chatgpt-toolkit-export-${staleAt}-33333333-3333-4333-8333-333333333333`,
+    unmarked: `chatgpt-toolkit-export-${staleAt}-44444444-4444-4444-8444-444444444444`,
+    invalidId: `chatgpt-toolkit-export-${staleAt}-not-a-uuid`,
+  };
+  const markers = new Map([
+    [names.valid, JSON.stringify({ owner: "chatgpt-conversation-toolkit", directory: names.valid })],
+    [names.fresh, JSON.stringify({ owner: "chatgpt-conversation-toolkit", directory: names.fresh })],
+    [names.wrongOwner, JSON.stringify({ owner: "some-other-tool", directory: names.wrongOwner })],
+    [names.wrongDirectory, JSON.stringify({ owner: "chatgpt-conversation-toolkit", directory: "other-directory" })],
+  ]);
+  const entries = Object.values(names).map((name) => [
+    name,
+    {
+      kind: "directory",
+      async getFileHandle(markerName) {
+        if (markerName !== "toolkit-owner.json" || !markers.has(name)) {
+          throw new Error("not found");
+        }
+        return { getFile: async () => new Blob([markers.get(name)]) };
+      },
+    },
+  ]);
+  const removed = [];
+  ctx.root = {
+    async *entries() {
+      for (const entry of entries) yield entry;
+    },
+    async removeEntry(name, options) {
+      removed.push({ name, options });
+    },
+  };
+  await run("cleanupAbandonedExportPreviewDirectories(root)");
+  assert.deepEqual(Array.from(removed, (entry) => entry.name), [names.valid]);
+  assert.equal(removed[0].options.recursive, true);
+});
+
+test("PNG preview staging writes an ownership marker and removes its own directory", async () => {
+  const markerFiles = new Map();
+  const removed = [];
+  const ctx = vm.createContext({
+    Blob,
+    URL,
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    DataView,
+    Map,
+    Set,
+    AbortController,
+    DOMException,
+    setTimeout,
+    clearTimeout,
+    fflate,
+    crypto: { randomUUID: () => "11111111-2222-4333-8444-555555555555" },
+    navigator: {
+      storage: {
+        async getDirectory() {
+          return root;
+        },
+      },
+    },
+    window: {
+      location: {
+        origin: "https://chatgpt.com",
+        href: "https://chatgpt.com/c/conversation-1",
+      },
+    },
+    t: (key) => key,
+  });
+  const root = {
+    async *entries() {},
+    async getDirectoryHandle(name, options) {
+      this.directoryName = name;
+      assert.equal(options.create, true);
+      return {
+        kind: "directory",
+        async getFileHandle(fileName, fileOptions) {
+          assert.equal(fileName, "toolkit-owner.json");
+          assert.equal(fileOptions.create, true);
+          return {
+            async createWritable() {
+              return {
+                async write(value) {
+                  markerFiles.set(fileName, value);
+                },
+                async close() {},
+                async abort() {},
+              };
+            },
+          };
+        },
+      };
+    },
+    async removeEntry(name, options) {
+      removed.push({ name, options });
+    },
+  };
+  for (const file of ["features/export-images.js", "features/export-archive.js"])
+    vm.runInContext(source(file), ctx);
+  await vm.runInContext(
+    "(async () => { const store = await createExportPreviewStore(); await store.close(); })()",
+    ctx,
+  );
+  assert.match(root.directoryName, /^chatgpt-toolkit-export-\d+-11111111-2222-4333-8444-555555555555$/);
+  assert.equal(JSON.parse(markerFiles.get("toolkit-owner.json")).owner, "chatgpt-conversation-toolkit");
+  assert.deepEqual(Array.from(removed, (entry) => entry.name), [root.directoryName]);
+  assert.equal(removed[0].options.recursive, true);
 });

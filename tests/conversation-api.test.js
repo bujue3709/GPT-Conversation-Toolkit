@@ -44,7 +44,6 @@ const createFixture = () => {
     normalizeStrictConversationId: (value) =>
       typeof value === "string" && value.length >= 6 ? value : null,
     getStrictConversationIdCandidates: () => ["conv-1"],
-    getCapturedConversationApiResponse: () => null,
   };
 
   vm.runInNewContext(
@@ -63,15 +62,14 @@ globalThis.apiTest = {
   getExportApiDiagnostics,
   getExportApiErrorText,
   getConversationRequestKey,
+  getConversationCacheAccountAccess,
   parseExportApiRetryAfterMs,
+  searchConversationHistory,
 };`,
     sandbox,
   );
 
   sandbox.apiTest.requests = requests;
-  sandbox.apiTest.setCaptured = (data) => {
-    sandbox.getCapturedConversationApiResponse = () => data;
-  };
   sandbox.apiTest.setFetch = (impl) => {
     sandbox.fetch = async (url, init) => {
       requests.push(String(url));
@@ -130,10 +128,9 @@ test("camelCase paging flags never certify a partial history", () => {
   assert.equal(api.assessConversationCompleteness(partial).complete, false);
 });
 
-test("partial capture and ordinary response continue through older pages", async () => {
+test("a partial ordinary response continues through older pages", async () => {
   const api = createFixture();
   const partial = { ...completeMapping(), pageInfo: { hasPreviousPage: true, startCursor: "older" } };
-  api.setCaptured({ data: partial, captured: true, conversationId: "conv-1" });
   api.setFetch(async (url) => {
     const parsed = new URL(url);
     if (parsed.pathname === "/api/auth/session") return sessionResponse();
@@ -152,14 +149,68 @@ test("partial capture and ordinary response continue through older pages", async
   assert.equal(api.requests.filter((url) => url.includes("/messages?")).length, 1);
 });
 
-test("explicit refresh bypasses even a complete captured response", async () => {
+test("account cache access is bound to the signed-in session identity", async () => {
   const api = createFixture();
-  api.setCaptured({ data: completeMapping(), captured: true, conversationId: "conv-1" });
   api.setFetch(async (url) => String(url).includes("/api/auth/session")
-    ? sessionResponse() : jsonResponse({ ...completeMapping(), title: "fresh" }));
-  const result = await api.fetchConversationByIdCandidates(["conv-1"], { skipCaptured: true });
-  assert.equal(result.data.title, "fresh");
-  assert.notEqual(api.getConversationRequestKey(["conv-1"]), api.getConversationRequestKey(["conv-1"], { skipCaptured: true }));
+    ? jsonResponse({
+        accessToken: "token-abcdefghijklmnopqrstuvwxyz",
+        user: { id: "account-alpha" },
+      })
+    : jsonResponse(completeMapping()));
+  const first = await api.getConversationCacheAccountAccess();
+  assert.equal(first.authorized, true);
+  assert.equal(first.signedOut, false);
+  assert.equal(typeof first.accountKey, "string");
+  assert.notEqual(first.accountKey, "");
+});
+
+test("signed-out session reports no cache access", async () => {
+  const api = createFixture();
+  api.setFetch(async () => jsonResponse({}));
+  const access = await api.getConversationCacheAccountAccess();
+  assert.equal(access.authorized, false);
+  assert.equal(access.signedOut, true);
+});
+
+test("history search maps conversation results and preserves cursor pagination", async () => {
+  const api = createFixture();
+  api.setFetch(async (url) => {
+    const parsed = new URL(url);
+    if (parsed.pathname === "/api/auth/session") return sessionResponse();
+    assert.equal(parsed.pathname, "/backend-api/conversations/search");
+    assert.equal(parsed.searchParams.get("query"), "side panel");
+    assert.equal(parsed.searchParams.get("cursor"), "next-page");
+    assert.equal(parsed.searchParams.get("limit"), "10");
+    return jsonResponse({
+      items: [
+        {
+          conversation_id: "conv-hist-1",
+          title: "Prior work",
+          snippet: "Matched history snippet",
+          update_time: 1798600000,
+        },
+      ],
+      cursor: "page-2",
+    });
+  });
+  const result = await api.searchConversationHistory("  side panel  ", {
+    cursor: "next-page",
+    limit: 10,
+  });
+  assert.equal(result.query, "side panel");
+  assert.equal(result.cursor, "page-2");
+  assert.equal(result.hasMore, true);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].conversationId, "conv-hist-1");
+  assert.equal(result.items[0].title, "Prior work");
+  assert.equal(result.items[0].snippet, "Matched history snippet");
+  assert.equal(result.items[0].updatedAt, new Date(1798600000 * 1000).toISOString());
+});
+
+test("history search rejects an empty query before making a request", async () => {
+  const api = createFixture();
+  await assert.rejects(api.searchConversationHistory("   "), (error) => error.code === "QUERY_REQUIRED");
+  assert.equal(api.requests.length, 0);
 });
 
 test("missing cursor with older pages is a failure, never a complete count", async () => {

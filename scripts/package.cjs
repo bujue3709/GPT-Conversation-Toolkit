@@ -17,14 +17,15 @@ for (const entry of [
   "utils",
   "features",
   "ui",
+  "sidepanel",
   "vendor",
   "image",
   "contentScript.js",
   "LICENSE",
   "README.md",
-  "README.en.md",
   "docs/image-export.md",
   "docs/reliability.md",
+  "docs/sidepanel.md",
 ])
   add(entry);
 const manifest = JSON.parse(files["manifest.json"]);

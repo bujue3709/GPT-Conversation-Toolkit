@@ -50,6 +50,7 @@ const createFixture = ({ stored = null, blocked = false } = {}) => {
   };
 
   const writes = [];
+  let accountAccess = { authorized: true, accountKey: "account-key-1", signedOut: false };
   const storageArea = {
     get: (keys, callback) => {
       const key = Array.isArray(keys) ? keys[0] : keys;
@@ -102,7 +103,7 @@ const createFixture = ({ stored = null, blocked = false } = {}) => {
       fetchCalls += 1;
       throw new ExportApiError("UNSET", "fetch stub not configured", { fallbackAllowed: true });
     },
-    getCapturedConversationApiResponse: () => null,
+    getConversationCacheAccountAccess: async () => accountAccess,
     isConversationAccessBlocked: () => blocked,
     clearConversationAccessBlock: () => {},
     getExtensionStorageArea: () => storageArea,
@@ -138,7 +139,12 @@ globalThis.cacheTest = {
   };
   sandbox.cacheTest.state = conversationIndexState;
   sandbox.cacheTest.writes = writes;
+  sandbox.cacheTest.setAccountAccess = (value) => { accountAccess = value; };
   sandbox.cacheTest.fetchCalls = () => fetchCalls;
+  sandbox.cacheTest.cleared = () => writes.filter((payload) => {
+    const cache = payload.conversationIndexCache;
+    return cache && Object.keys(cache.byId || {}).length === 0;
+  });
   return sandbox.cacheTest;
 };
 
@@ -160,6 +166,12 @@ const buildMapping = (count, { prefix = "m" } = {}) => {
   }
   return mapping;
 };
+
+const buildStoredCache = (count, accountKey = "account-key-1") => ({
+  schema: 3,
+  accountKey,
+  byId: { "conv-1": buildStoredEntry(count) },
+});
 
 const buildStoredEntry = (count) => {
   const messages = [];
@@ -201,7 +213,7 @@ const buildStoredEntry = (count) => {
 };
 
 test("a stored index is restored as stale after a reload", async () => {
-  const fixture = createFixture({ stored: { schema: 2, byId: { "conv-1": buildStoredEntry(47) } } });
+  const fixture = createFixture({ stored: buildStoredCache(47) });
 
   const restored = await fixture.ensureConversationIndexRestored();
 
@@ -217,7 +229,7 @@ test("a stored index is restored as stale after a reload", async () => {
 
 test("a blocked conversation is answered from storage without a request", async () => {
   const fixture = createFixture({
-    stored: { schema: 2, byId: { "conv-1": buildStoredEntry(47) } },
+    stored: buildStoredCache(47),
     blocked: true,
   });
 
@@ -250,7 +262,8 @@ test("a completed read is written to storage with every message", async () => {
   assert.equal(fixture.writes.length, 1);
 
   const payload = fixture.writes[0].conversationIndexCache;
-  assert.equal(payload.schema, 2);
+  assert.equal(payload.schema, 3);
+  assert.equal(payload.accountKey, "account-key-1");
   const entry = payload.byId["conv-1"];
   assert.equal(entry.messages.length, 47);
   assert.equal(entry.branchId, "m47");
@@ -258,4 +271,61 @@ test("a completed read is written to storage with every message", async () => {
   assert.equal(entry.messages[46].messageId, "m47");
   // Only the branch itself is stored, never the title's account context.
   assert.equal(Object.keys(entry).includes("byMessageId"), false);
+});
+test("legacy unbound cache entries are discarded and cleared", async () => {
+  const fixture = createFixture({
+    stored: { schema: 2, byId: { "conv-1": buildStoredEntry(47) } },
+  });
+
+  const restored = await fixture.ensureConversationIndexRestored();
+
+  assert.equal(restored, null);
+  assert.equal(fixture.state.messages.length, 0);
+  assert.equal(fixture.cleared().length, 1);
+});
+
+test("cache from another account is not restored and is cleared", async () => {
+  const fixture = createFixture({ stored: buildStoredCache(47, "account-key-old") });
+  fixture.setAccountAccess({ authorized: true, accountKey: "account-key-new", signedOut: false });
+
+  const restored = await fixture.ensureConversationIndexRestored();
+
+  assert.equal(restored, null);
+  assert.equal(fixture.state.messages.length, 0);
+  assert.equal(fixture.cleared().length, 1);
+});
+
+test("a signed-out session clears the cached conversation", async () => {
+  const fixture = createFixture({ stored: buildStoredCache(47) });
+  fixture.setAccountAccess({ authorized: false, accountKey: "", signedOut: true });
+
+  const restored = await fixture.ensureConversationIndexRestored();
+
+  assert.equal(restored, null);
+  assert.equal(fixture.state.messages.length, 0);
+  assert.equal(fixture.cleared().length, 1);
+});
+
+test("an unavailable session hides cache without deleting or restoring it", async () => {
+  const fixture = createFixture({ stored: buildStoredCache(47) });
+  fixture.setAccountAccess({ authorized: false, accountKey: "", signedOut: false });
+
+  const restored = await fixture.ensureConversationIndexRestored();
+
+  assert.equal(restored, null);
+  assert.equal(fixture.state.messages.length, 0);
+  assert.equal(fixture.cleared().length, 0);
+});
+
+test("cache saves are refused when the account is not verified", async () => {
+  const fixture = createFixture();
+  fixture.setFetch(async () => ({
+    data: { mapping: buildMapping(2), current_node: "m2", title: "Fixture" },
+    conversationId: "conv-1",
+    completeness: { chainComplete: true, paginated: false, paginationComplete: true, complete: true, pageCount: 0 },
+  }));
+  await fixture.loadConversationIndex();
+  fixture.setAccountAccess({ authorized: false, accountKey: "", signedOut: true });
+  assert.equal(await fixture.saveConversationIndexToCache(), false);
+  assert.equal(fixture.writes.length, 0);
 });
