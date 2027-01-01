@@ -102,14 +102,19 @@ const conversation = {
 };
 
 (async () => {
-  const context = await chromium.launchPersistentContext("", {
-    channel:
-      process.env.TOOLKIT_BROWSER ||
-      (process.platform === "win32" ? "msedge" : "chromium"),
+  const launchOptions = {
     headless: true,
     args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`],
     acceptDownloads: true,
-  });
+  };
+  if (process.env.TOOLKIT_BROWSER_PATH) {
+    launchOptions.executablePath = process.env.TOOLKIT_BROWSER_PATH;
+  } else {
+    launchOptions.channel =
+      process.env.TOOLKIT_BROWSER ||
+      (process.platform === "win32" ? "msedge" : "chromium");
+  }
+  const context = await chromium.launchPersistentContext("", launchOptions);
   try {
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
@@ -122,7 +127,7 @@ const conversation = {
     page.on("pageerror", (error) => errors.push(error.message));
     const imageRequests = [];
     let failImage = false;
-    await context.route("https://fixture-images.example/**", (route) => {
+    await context.route("https://files.oaiusercontent.com/**", (route) => {
       imageRequests.push(route.request().url());
       assert(!route.request().headers().authorization);
       return route.fulfill({
@@ -141,7 +146,7 @@ const conversation = {
       if (url.pathname.startsWith("/backend-api/files/download/"))
         return route.fulfill({
           json: {
-            download_url: `https://fixture-images.example/${url.pathname.split("/").at(-1)}.png?fixture-signature=not-real`,
+            download_url: `https://files.oaiusercontent.com/${url.pathname.split("/").at(-1)}.png?fixture-signature=not-real`,
           },
         });
       if (url.pathname.startsWith("/backend-api/conversation/"))
@@ -154,7 +159,7 @@ const conversation = {
           .filter((m) => m.author.role !== "tool")
           .map(
             (m) =>
-              `<article data-message-id='${m.id}' data-message-author-role='${m.author.role}'><div class='markdown'><p>${m.id} fixture text</p>${m.id === "user-1" ? "<img src='https://fixture-images.example/dom.png' alt='Fixture image'>" : ""}</div></article>`,
+              `<article data-message-id='${m.id}' data-message-author-role='${m.author.role}'><div class='markdown'><p>${m.id} fixture text</p>${m.id === "user-1" ? "<img src='https://files.oaiusercontent.com/dom.png' alt='Fixture image'>" : ""}</div></article>`,
           )
           .join("")}</main></body></html>`,
       });
@@ -167,10 +172,10 @@ const conversation = {
     const saveSettings = page.locator(".chatgpt-toolkit-settings-save");
     const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker");
     const clickAction = () => worker.evaluate(async () => {
-      if (!chrome.action.onClicked.hasListener(openToolkitPanel))
+      if (!chrome.action.onClicked.hasListener(handleActionClick))
         throw new Error("Extension action is not registered");
       const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-      await openToolkitPanel(tab);
+      await handleActionClick(tab);
     });
     const checkAccent = async (button, label = button) => {
       const background = () => button.evaluate(el => getComputedStyle(el).backgroundColor);
@@ -213,13 +218,14 @@ const conversation = {
     assert.equal(await project.count(), 1);
     const repo = "https://github.com/bujue3709/GPT-Conversation-Toolkit";
     await context.route(repo, route => route.fulfill({ body: "Project home" }));
-    for (const [locale, theme] of [["en", "light"], ["zh-CN", "dark"]]) {
+    for (const theme of ["light", "dark"]) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       await toolbar.locator('[data-action="settings"]').click();
       await hideIcon.check();
-      await language.selectOption(locale);
+      assert.equal(await language.locator("option").count(), 2);
+      await language.selectOption("en");
       assert.equal(await hideIcon.isChecked(), true);
-      await language.screenshot({ path: path.join(output, `language-${locale}.png`) });
+      await language.screenshot({ path: path.join(output, `language-${theme}.png`) });
       await page.locator('button[data-settings-action="close"]').click();
       const track = project.locator(".chatgpt-toolkit-cta-track");
       const lines = await track.locator("span").allTextContents();
@@ -233,7 +239,7 @@ const conversation = {
           return el.children[i].getBoundingClientRect().top - el.parentElement.getBoundingClientRect().top;
         }, index);
         assert.ok(Math.abs(offset) < 1);
-        await toolbar.screenshot({ path: path.join(output, `panel-${locale}-${index}.png`) });
+        await toolbar.screenshot({ path: path.join(output, `panel-${theme}-${index}.png`) });
       }
     }
     const opened = context.waitForEvent("page");
@@ -327,21 +333,18 @@ const conversation = {
     assert.equal(reading.clones, 0);
     assert(reading.unchanged);
     assert.deepEqual(reading.texts, ["beforeafter", "keep", "keep", "svgkeep"]);
-    // Exercise both real cross-world message bridges, including origin checks.
-    await page.evaluate(async () => {
-      await (await fetch("/backend-api/conversation/synthetic-fixture")).json();
-    });
+    // The optional page-world capture bridge must be absent, and the
+    // virtualizer MAIN-world bridge still rejects unsupported requests.
     const bridgeRegression = await extension(async () => {
-      let captured;
-      for (let i = 0; i < 30; i++) {
-        captured = getCapturedConversationApiResponse(["synthetic-fixture"]);
-        if (captured) break;
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
       const virtualizer = await requestVirtualizerScrollToIndex([0]);
-      return { captured: captured?.conversationId || "", virtualizer: virtualizer.reason };
+      return {
+        captureBridgeAbsent:
+          typeof getCapturedConversationApiResponse === "undefined" &&
+          typeof window.__chatgptConversationToolkitCapturePageInstalled === "undefined",
+        virtualizer: virtualizer.reason,
+      };
     });
-    assert.equal(bridgeRegression.captured, "synthetic-fixture");
+    assert.equal(bridgeRegression.captureBridgeAbsent, true);
     assert.equal(bridgeRegression.virtualizer, "virtualizer_api_not_found");
     // Native Range highlights must not replace text nodes owned by React.
     const highlightRegression = await extension(() => {
@@ -571,7 +574,7 @@ const conversation = {
       const extra = document.createElement("article");
       extra.setAttribute("data-message-id", "user-new");
       extra.setAttribute("data-message-author-role", "user");
-      extra.innerHTML = '<img alt="image-only user turn" src="https://fixture-images.example/new.png">';
+      extra.innerHTML = '<img alt="image-only user turn" src="https://files.oaiusercontent.com/new.png">';
       document.querySelector("main").append(extra);
       getMessageNodes({forceRefresh:true});
       const after = getTimelineSourceNodes().length;
@@ -594,26 +597,19 @@ const conversation = {
       document.querySelectorAll = originalQuery;
       extra.remove();
       getMessageNodes({forceRefresh:true});
-      let passiveRequests = 0;
-      const originalFetch = window.fetch;
-      window.fetch = (...args) => { passiveRequests++; return originalFetch(...args); };
-      scheduleConversationIndexRefresh();
-      await new Promise(resolve => setTimeout(resolve,450));
-      window.fetch = originalFetch;
-      return {before,after,afterUnmount,exact:exact===extra,recycledRejected,missingRejected,scans,measureMs,passiveRequests};
+      return {before,after,afterUnmount,exact:exact===extra,recycledRejected,missingRejected,scans,measureMs};
     });
     assert.equal(timelineRegression.before,2);
     assert.equal(timelineRegression.after,3);
     assert.equal(timelineRegression.afterUnmount,3);
     assert(timelineRegression.exact && timelineRegression.recycledRejected && timelineRegression.missingRejected);
     assert.equal(timelineRegression.scans,1);
-    assert.equal(timelineRegression.passiveRequests,0);
     // Cancel a real export while its image fetch is pending; no download occurs.
     let releaseImage, imageStarted;
     const started = new Promise((resolve) => (imageStarted = resolve));
     const held = new Promise((resolve) => (releaseImage = resolve));
     await context.route(
-      "https://fixture-images.example/slow.png",
+      "https://files.oaiusercontent.com/slow.png",
       async (route) => {
         imageStarted();
         await held;
@@ -629,7 +625,7 @@ const conversation = {
     await page.locator('[data-action="export"]').click();
     await page.locator("[data-export-selection-export-button]").waitFor();
     const cancelled = extension(async () => {
-      const image = makeExportImage("https://fixture-images.example/slow.png");
+      const image = makeExportImage("https://files.oaiusercontent.com/slow.png");
       const options = {
         preparedExport: {
           payload: {
@@ -750,8 +746,8 @@ const conversation = {
     await page.evaluate(() => history.replaceState({}, "", "/c/synthetic-fixture"));
     await extension(() => window.__reviewRestoreObserver());
 
-    // First screen contains only 3 of 47 questions. Exercise actual MAIN capture,
-    // API fallback and the timeline together, with the older page held in flight.
+    // Full-history pagination through the extension's own isolated API
+    // requests; older pages are held in flight to exercise pending state.
     const historyMessages = Array.from({ length: 94 }, (_, i) => ({
       id: `history-${i + 1}`,
       author: { role: i % 2 === 0 ? "user" : "assistant" },
@@ -781,50 +777,30 @@ const conversation = {
       }
       return route.fulfill({ json: { messages: historyMessages.slice(-6), pageInfo: fragment.pageInfo } });
     });
-    await page.evaluate(async () => {
-      await fetch("/backend-api/conversation/long-history-fixture");
-    });
-    // Wait for the real postMessage capture to reach the isolated cache.
-    await assert.doesNotReject(async () => {
-      const deadline = Date.now() + 5000;
-      while (!await extension(() => Boolean(getCapturedConversationApiResponse(["long-history-fixture"])))) {
-        if (Date.now() > deadline) throw new Error("Long-history capture did not arrive");
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-    });
     await page.evaluate(() => {
       history.pushState({}, "", "/c/long-history-fixture");
       document.querySelector("main").innerHTML = [89, 91, 93].map((id) =>
         `<article data-message-id="history-${id}" data-message-author-role="user"><p>history message ${id}</p></article>`).join("");
     });
     await extension(() => setTimelineVisibility(true, { persist: false }));
-    await Promise.race([olderStarted, new Promise((_, reject) => setTimeout(() => reject(new Error("Full-history pagination never started")), 10000))]);
-    const initialHistory = await extension(() => {
-      const captured = getCapturedConversationApiResponse(["long-history-fixture"]);
-      mergeIndexFromCapturedResponse(captured);
-      getTimelineSourceNodes();
-      updateTimelineCount(3, 3);
-      return {
-        pending: timelineState.countPending,
-        text: getTimelineElements().count.textContent,
-        inFlight: isConversationIndexRefreshing(),
-      };
+    await extension(() => {
+      window.__longHistoryLoad = loadConversationIndex({ force: true }).catch((error) => ({ error }));
     });
-    assert.equal(initialHistory.pending, true);
+    await Promise.race([olderStarted, new Promise((_, reject) => setTimeout(() => reject(new Error("Full-history pagination never started")), 10000))]);
+    const initialHistory = await extension(() => ({
+      inFlight: isConversationIndexRefreshing(),
+    }));
     assert.equal(initialHistory.inFlight, true);
-    assert(!initialHistory.text.includes("3/3"));
     releaseHistory();
     const longHistoryRegression = await extension(async () => {
-      await loadConversationIndex();
+      await window.__longHistoryLoad;
       const sources = getTimelineSourceNodes();
       updateTimelineCount(47, sources.length);
-      const complete = conversationIndexState.completeness.complete;
-      // A late page fragment cannot undo the finished full-history read.
-      mergeIndexFromCapturedResponse(getCapturedConversationApiResponse(["long-history-fixture"]));
       return {
-        firstScreen: 3, turns: getTimelineSourceNodes().length,
+        turns: getTimelineSourceNodes().length,
         firstId: sources[0].messageId, lastId: sources.at(-1).messageId,
-        complete, pending: timelineState.countPending,
+        complete: conversationIndexState.completeness.complete,
+        pending: timelineState.countPending,
         text: getTimelineElements().count.textContent,
       };
     });
@@ -838,33 +814,48 @@ const conversation = {
     await extension(async () => { for (let i = 0; i < 10; i++) await loadConversationIndex(); });
     assert.equal(historyRequests, completedRequests, "Settled history must not poll the server");
     longHistoryRegression.requests = historyRequests;
+    // Let the debounced 500 ms cache write settle, then clear it so the failed
+    // read deterministically falls back to the three mounted DOM user turns.
+    await extension(async () => {
+      await new Promise(resolve => setTimeout(resolve, 750));
+      await conversationIndexCacheWriteChain.catch(() => {});
+      await new Promise(resolve => chrome.storage.local.remove(["conversationIndexCache"], resolve));
+      await readConversationIndexCache(true);
+    });
     failHistory = true;
-    const failedHistory = await extension(async () => {
+    const failedLoad = await extension(async () => {
       invalidateConversationIndex();
-      mergeIndexFromCapturedResponse(getCapturedConversationApiResponse(["long-history-fixture"]));
       let failed = false;
       try { await loadConversationIndex(); } catch { failed = true; }
+      return { failed };
+    });
+    assert.equal(failedLoad.failed, true);
+    const failedRequests = historyRequests;
+    const failedHistory = await extension(async () => {
+      for (let i = 0; i < 10; i++) await loadConversationIndex().catch(() => {});
       const sources = getTimelineSourceNodes();
       updateTimelineCount(3, sources.length);
-      for (let i = 0; i < 10; i++) await loadConversationIndex();
       return {
-        failed, turns: sources.length, pending: timelineState.countPending,
+        turns: sources.length,
+        pending: timelineState.countPending,
         partial: timelineState.countPartial,
         labelCorrect: getTimelineElements().count.textContent === t("timeline.countLoaded", { count: 3 }),
       };
     });
-    assert.equal(failedHistory.failed, true);
-    assert.equal(failedHistory.turns, 3);
-    assert.equal(failedHistory.pending, false);
-    assert.equal(failedHistory.partial, true);
-    assert.equal(failedHistory.labelCorrect, true);
+    assert.equal(historyRequests, failedRequests, "A failed index must not poll the server");
+    assert.deepEqual(failedHistory, {
+      turns: 3,
+      pending: false,
+      partial: true,
+      labelCorrect: true,
+    });
     failHistory = false;
     const retryHistory = await extension(async () => {
       await loadConversationIndex({ force: true });
       return { turns: getTimelineSourceNodes().length, complete: conversationIndexState.completeness.complete };
     });
     assert.deepEqual(retryHistory, { turns: 47, complete: true });
-    longHistoryRegression.failedRead = failedHistory;
+    longHistoryRegression.failedRead = { failed: failedLoad.failed, ...failedHistory };
     longHistoryRegression.explicitRetry = retryHistory;
     assert.equal(errors.length, 0, errors.join("\n"));
     const result = {

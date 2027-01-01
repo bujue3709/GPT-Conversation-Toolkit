@@ -222,12 +222,16 @@ const hydrateFolders = () => {
   if (folderState.loaded) {
     return;
   }
-  setFolderSnapshot(loadFolderSnapshot());
+  // Folder state lives only in extension storage; hydrate asynchronously.
 };
 
 const hydrateFoldersFromExtension = async () => {
   const extensionSnapshot = await loadFolderSnapshotFromExtension();
   if (!extensionSnapshot) {
+    if (!folderState.loaded) {
+      setFolderSnapshot(null);
+      scheduleFolderRefresh();
+    }
     return;
   }
 

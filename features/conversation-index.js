@@ -7,9 +7,7 @@
  * but the index entry stays.
  */
 const CONVERSATION_INDEX_SCHEMA_VERSION = 2;
-const CONVERSATION_INDEX_CAPTURE_REFRESH_DELAY_MS = 350;
 
-let conversationIndexRefreshTimer = null;
 let conversationIndexReadController = null;
 
 const normalizeConversationIndexText = (value) =>
@@ -325,7 +323,7 @@ const invalidateConversationIndex = () => {
  * fresh index. Nothing about the title, account or cookies leaves the machine.
  */
 const CONVERSATION_INDEX_CACHE_STORAGE_KEY = "conversationIndexCache";
-const CONVERSATION_INDEX_CACHE_SCHEMA = 2;
+const CONVERSATION_INDEX_CACHE_SCHEMA = 3;
 const CONVERSATION_INDEX_CACHE_LIMIT = 3;
 const CONVERSATION_INDEX_CACHE_CONVERSATION_MAX_BYTES = 2 * 1024 * 1024;
 const CONVERSATION_INDEX_CACHE_SAVE_DELAY_MS = 500;
@@ -337,14 +335,22 @@ let conversationIndexRestorePromise = null;
 let conversationIndexRestoreId = "";
 let conversationIndexAutoRefreshId = "";
 
-const createEmptyConversationIndexCache = () => ({
+const createEmptyConversationIndexCache = (accountKey = "") => ({
   schema: CONVERSATION_INDEX_CACHE_SCHEMA,
+  accountKey,
   byId: {},
 });
 
 const normalizeConversationIndexCache = (raw) => {
-  const cache = createEmptyConversationIndexCache();
-  const byId = raw && typeof raw === "object" ? raw.byId : null;
+  const accountKey =
+    raw && typeof raw === "object" && typeof raw.accountKey === "string"
+      ? raw.accountKey
+      : "";
+  const cache = createEmptyConversationIndexCache(accountKey);
+  if (!raw || raw.schema !== CONVERSATION_INDEX_CACHE_SCHEMA || !accountKey) {
+    return cache;
+  }
+  const byId = raw.byId;
   if (!byId || typeof byId !== "object") {
     return cache;
   }
@@ -376,7 +382,27 @@ const readConversationIndexCache = (force = false) => {
     try {
       storageArea.get([CONVERSATION_INDEX_CACHE_STORAGE_KEY], (result) => {
         if (typeof chrome !== "undefined") void chrome.runtime?.lastError;
-        resolve(normalizeConversationIndexCache(result?.[CONVERSATION_INDEX_CACHE_STORAGE_KEY]));
+        const raw = result?.[CONVERSATION_INDEX_CACHE_STORAGE_KEY];
+        const normalized = normalizeConversationIndexCache(raw);
+        if (
+          raw &&
+          (raw.schema !== CONVERSATION_INDEX_CACHE_SCHEMA || !normalized.accountKey)
+        ) {
+          try {
+            storageArea.set(
+              {
+                [CONVERSATION_INDEX_CACHE_STORAGE_KEY]:
+                  createEmptyConversationIndexCache(),
+              },
+              () => {
+                if (typeof chrome !== "undefined") void chrome.runtime?.lastError;
+              },
+            );
+          } catch (error) {
+            // Ignore cleanup failures; the legacy entry is still never restored.
+          }
+        }
+        resolve(normalized);
       });
     } catch (error) {
       resolve(createEmptyConversationIndexCache());
@@ -466,7 +492,19 @@ const saveConversationIndexToCache = async () => {
   if (!built) {
     return false;
   }
-  const cache = await readConversationIndexCache(true);
+  if (typeof getConversationCacheAccountAccess !== "function") {
+    return false;
+  }
+  const access = await getConversationCacheAccountAccess();
+  if (!access?.authorized || !access.accountKey) {
+    return false;
+  }
+  const stored = await readConversationIndexCache(true);
+  const cache =
+    stored.accountKey === access.accountKey
+      ? stored
+      : createEmptyConversationIndexCache(access.accountKey);
+  cache.accountKey = access.accountKey;
   cache.byId[index.conversationId] = built.entry;
   Object.keys(cache.byId)
     .sort((left, right) => (cache.byId[right]?.savedAt || 0) - (cache.byId[left]?.savedAt || 0))
@@ -495,13 +533,26 @@ const restoreConversationIndexFromCache = async (conversationId) => {
     return null;
   }
   const cache = await readConversationIndexCache();
+  if (!cache.accountKey || !Object.keys(cache.byId).length) {
+    return null;
+  }
+  if (typeof getConversationCacheAccountAccess !== "function") {
+    return null;
+  }
+  const access = await getConversationCacheAccountAccess();
+  if (!access?.authorized || access.accountKey !== cache.accountKey) {
+    if (access?.signedOut || access?.accountKey) {
+      conversationIndexCacheReadPromise = null;
+      await writeConversationIndexCache(createEmptyConversationIndexCache());
+    }
+    return null;
+  }
   // The stored entry may be filed under any of the conversation's ids.
   const targetId = targetIds.find((id) => cache.byId[id]?.messages?.length) || "";
   const entry = targetId ? cache.byId[targetId] : null;
   if (!entry || !Array.isArray(entry.messages) || entry.messages.length === 0) {
     return null;
   }
-
   if (!getConversationIndexIdCandidates().includes(targetId)) return null;
   // A network read may have completed while storage was being read.
   if (isConversationIndexForCurrentConversation() && conversationIndexState.status === "ready") {
@@ -724,18 +775,26 @@ const loadConversationIndex = async (options = {}) => {
     signal: readController.signal,
     timeoutMs: options.timeoutMs,
     retries: options.retries,
-    skipCaptured: options.force === true,
   })
     .then((response) => {
       if (token !== conversationIndexState.activeToken ||
           !getConversationIndexIdCandidates().some((id) => conversationIdCandidates.includes(id))) {
         return conversationIndexState;
       }
+      if (typeof setResponseLineageSnapshot === "function") {
+        setResponseLineageSnapshot({
+          data: response.data,
+          conversationId: response.conversationId || conversationId,
+          url: window.location.href,
+          capturedAt: Date.now(),
+          source: "conversation-api",
+        });
+      }
       const previous = conversationIndexState;
       const nextIndex = buildConversationIndexFromApiResponse(response.data, {
         conversationId: response.conversationId || conversationId,
         completeness: response.completeness,
-        dataSource: response.captured ? "captured-page-response" : "conversation-api",
+        dataSource: "conversation-api",
       });
 
       const previousBranch = previous.branchId || "";
@@ -772,9 +831,6 @@ const loadConversationIndex = async (options = {}) => {
         }
       }
 
-      if (response.captured) {
-        nextIndex.dataSource = "captured-page-response";
-      }
       applyConversationIndex(nextIndex);
       return conversationIndexState;
     })
@@ -800,53 +856,6 @@ const loadConversationIndex = async (options = {}) => {
 
 const getConversationIndex = (options = {}) => loadConversationIndex(options);
 
-const mergeIndexFromCapturedResponse = (captured) => {
-  if (!getConversationIndexIdCandidates().includes(captured.conversationId || getCurrentConversationIndexId())) return false;
-  const previous = conversationIndexState;
-  const next = buildConversationIndexFromApiResponse(captured.data, {
-    conversationId: captured.conversationId || getCurrentConversationIndexId(),
-    dataSource: "captured-page-response",
-  });
-  const previousBranch = previous.branchId || "";
-  const nextBranch = next.branchId || "";
-  if (previous.completeness?.complete === true && next.completeness?.complete === false) {
-    // A recent page fragment provides no evidence that the verified history
-    // became shorter. Keep both its count and its completeness unchanged.
-    return false;
-  }
-  if (previousBranch && nextBranch && previousBranch !== nextBranch && next.completeness?.complete === false) {
-    // Passive capture never replaces a verified branch. The timeline keeps its
-    // full index and the next explicit refresh re-checks the branch.
-    return false;
-  }
-  next.messages = mergeConversationIndexMessageLists(previous.messages, next.messages);
-  const maps = indexConversationMessages(next.messages);
-  next.userMessages = maps.userMessages;
-  next.byMessageId = maps.byMessageId;
-  next.byIndex = maps.byIndex;
-  next.byUserOrder = maps.byUserOrder;
-  // Passive data must not invalidate an explicit full-history read. The request
-  // owns its token and promise until it settles or the route changes.
-  applyConversationIndex(next);
-  return true;
-};
-
-// Capture events already contain a response; never start another request from
-// a passive observer, including when that response is incomplete.
-const scheduleConversationIndexRefresh = () => {
-  clearTimeout(conversationIndexRefreshTimer);
-  conversationIndexRefreshTimer = setTimeout(() => {
-    conversationIndexRefreshTimer = null;
-    const captured = typeof getCapturedConversationApiResponse === "function"
-      ? getCapturedConversationApiResponse(getConversationIndexIdCandidates()) : null;
-    if (!captured?.data || !isCompleteConversationMapping(captured.data)) return;
-    try {
-      if (mergeIndexFromCapturedResponse(captured) && timelineState.visible) {
-        scheduleTimelineRefresh();
-      }
-    } catch (error) {}
-  }, CONVERSATION_INDEX_CAPTURE_REFRESH_DELAY_MS);
-};
 
 window.addEventListener("__chatgptConversationToolkitRouteChange", () => {
   if (conversationIndexState.conversationId && !isConversationIndexForCurrentConversation()) {
@@ -854,14 +863,6 @@ window.addEventListener("__chatgptConversationToolkitRouteChange", () => {
   }
 });
 
-window.addEventListener("chatgpt-toolkit-conversation-captured", (event) => {
-  const capturedId = event?.detail?.conversationId || "";
-  const currentId = getCurrentConversationIndexId();
-  if (capturedId && currentId && !getConversationIndexIdCandidates().includes(capturedId)) {
-    return;
-  }
-  scheduleConversationIndexRefresh();
-});
 
 /*
  * Read-only diagnostics hook for manual verification. It exposes counts and
@@ -897,27 +898,6 @@ window.__CGPT_TOOLKIT_INDEX_DEBUG__ = {
     }));
   },
   restore: () => ensureConversationIndexRestored(),
-  /*
-   * Did the page's own conversation response get captured? This is the fastest
-   * way to tell "the extension cannot read the API" apart from "the page never
-   * exposed anything to capture".
-   */
-  captured: () => {
-    const captured = typeof getCapturedConversationApiResponse === "function"
-      ? getCapturedConversationApiResponse(getConversationIndexIdCandidates())
-      : null;
-    if (!captured?.data) return null;
-    const mapping = captured.data.mapping || captured.data.conversation?.mapping || {};
-    return {
-      conversationId: captured.conversationId || "",
-      captured: true,
-      messageCount: Object.keys(mapping).length,
-      complete: typeof assessConversationCompleteness === "function"
-        ? assessConversationCompleteness(captured.data).complete
-        : null,
-      url: captured.url || "",
-    };
-  },
   clearRequests: () => {
     if (typeof clearExportApiDiagnostics === "function") clearExportApiDiagnostics();
   },

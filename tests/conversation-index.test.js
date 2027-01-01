@@ -84,7 +84,6 @@ const createFixture = () => {
     fetchConversationByIdCandidates: async () => {
       throw new ExportApiError("UNSET", "fetch stub not configured", { fallbackAllowed: true });
     },
-    getCapturedConversationApiResponse: () => null,
     isConversationAccessBlocked: () => false,
     clearConversationAccessBlock: () => {},
     scheduleTimelineRefresh: () => {},
@@ -108,7 +107,6 @@ globalThis.indexTest = {
   buildConversationIndexFromApiResponse,
   setConversationIndexFailed,
   indexConversationMessages,
-  mergeIndexFromCapturedResponse,
   applyConversationIndex,
   isConversationIndexRefreshing,
 };`,
@@ -158,13 +156,17 @@ const buildResponse = (mapping, currentNodeId) => ({
 
 const seedPartial = (fixture, count = 3) => {
   const data = { ...buildResponse(buildMapping(count), `m${count}`).data, partial: true };
-  fixture.mergeIndexFromCapturedResponse({ data, conversationId: "conv-1" });
+  const index = fixture.buildConversationIndexFromApiResponse(data, {
+    conversationId: "conv-1",
+    dataSource: "conversation-api",
+  });
+  fixture.applyConversationIndex(index);
   return data;
 };
 
-test("a ready partial capture triggers one complete read and shares its pending task", async () => {
+test("a ready partial index triggers one complete read and shares its pending task", async () => {
   const fixture = createFixture();
-  const partial = seedPartial(fixture);
+  seedPartial(fixture);
   let resolveRead, started, calls = 0;
   const ready = new Promise((resolve) => { started = resolve; });
   fixture.setFetch(() => {
@@ -176,27 +178,12 @@ test("a ready partial capture triggers one complete read and shares its pending 
   await ready;
   assert.equal(fixture.isConversationIndexRefreshing(), true);
   const shared = fixture.loadConversationIndex();
-  const token = fixture.state.activeToken;
-  fixture.mergeIndexFromCapturedResponse({ data: partial, conversationId: "conv-1" });
-  assert.equal(fixture.state.activeToken, token);
-  assert.equal(fixture.isConversationIndexRefreshing(), true);
   resolveRead(buildResponse(buildMapping(47), "m47"));
   await Promise.all([pending, shared]);
   assert.equal(calls, 1);
   assert.equal(fixture.state.messages.length, 47);
   assert.equal(fixture.state.completeness.complete, true);
   assert.equal(fixture.isConversationIndexRefreshing(), false);
-});
-
-test("partial capture cannot downgrade a complete same-branch index", async () => {
-  const fixture = createFixture();
-  fixture.setFetch(async () => buildResponse(buildMapping(47), "m47"));
-  await fixture.loadConversationIndex();
-  const mapping = buildMapping(47);
-  const partial = { mapping: { m47: { ...mapping.m47, parent: null } }, current_node: "m47", partial: true };
-  fixture.mergeIndexFromCapturedResponse({ data: partial, conversationId: "conv-1" });
-  assert.equal(fixture.state.completeness.complete, true);
-  assert.equal(fixture.state.messages.length, 47);
 });
 
 test("failed partial completion does not poll, but explicit retry reads the network", async () => {
@@ -209,10 +196,7 @@ test("failed partial completion does not poll, but explicit retry reads the netw
   await fixture.loadConversationIndex();
   assert.equal(calls, 1);
   assert.equal(fixture.state.messages.length, 3);
-  fixture.setFetch(async (_, options) => {
-    assert.equal(options.skipCaptured, true);
-    return buildResponse(buildMapping(47), "m47");
-  });
+  fixture.setFetch(async () => buildResponse(buildMapping(47), "m47"));
   await fixture.loadConversationIndex({ force: true });
   assert.equal(fixture.state.messages.length, 47);
 });

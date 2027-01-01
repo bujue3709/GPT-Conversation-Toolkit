@@ -1,6 +1,42 @@
 /* Image references stay lightweight until the user starts an export. */
 const EXPORT_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 const EXPORT_IMAGE_MAX_PIXELS = 16 * 1024 * 1024;
+const TRUSTED_EXPORT_IMAGE_HOSTS = new Set([
+  "chatgpt.com",
+  "chat.openai.com",
+  "oaidalleapiprodscus.blob.core.windows.net",
+]);
+const TRUSTED_EXPORT_IMAGE_HOST_SUFFIXES = ["oaiusercontent.com", "openai.com"];
+
+const isTrustedExportImageUrl = (value) => {
+  if (typeof value !== "string" || !value) {
+    return false;
+  }
+  if (/^data:image\//i.test(value)) {
+    return true;
+  }
+  try {
+    const url = new URL(value, window.location.href);
+    if (url.protocol === "blob:") {
+      return url.origin === window.location.origin;
+    }
+    if (url.protocol !== "https:") {
+      return false;
+    }
+    if (url.origin === window.location.origin) {
+      return true;
+    }
+    const hostname = url.hostname.toLowerCase();
+    return (
+      TRUSTED_EXPORT_IMAGE_HOSTS.has(hostname) ||
+      TRUSTED_EXPORT_IMAGE_HOST_SUFFIXES.some(
+        (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`),
+      )
+    );
+  } catch (error) {
+    return false;
+  }
+};
 
 const makeExportImage = (source, options = {}) => {
   const image = {
@@ -277,7 +313,12 @@ const readExportImageResponse = async (response, signal) => {
 
 const resolveExportImageUrl = async (image, payload, signal) => {
   const source = image.source || "";
-  if (/^(https?:|blob:|data:image\/)/i.test(source)) return source;
+  if (/^(https?:|blob:|data:image\/)/i.test(source)) {
+    if (!isTrustedExportImageUrl(source)) {
+      throw new Error("Refused to package an image from an untrusted host");
+    }
+    return source;
+  }
   let apiUrl;
   if (source.startsWith("sandbox:")) {
     if (!payload.conversationId || !image.messageId)
@@ -308,7 +349,9 @@ const resolveExportImageUrl = async (image, payload, signal) => {
   if (!response.ok) throw new Error(`Image resolver HTTP ${response.status}`);
   const data = await response.json();
   const url = new URL(data.download_url || "");
-  if (url.protocol !== "https:") throw new Error("Invalid image download URL");
+  if (url.protocol !== "https:" || !isTrustedExportImageUrl(url.toString())) {
+    throw new Error("Invalid image download URL");
+  }
   return url.toString();
 };
 
@@ -328,6 +371,7 @@ const fetchExportImage = async (image, payload, signal) => {
         new URL(url, window.location.href).origin === window.location.origin
           ? "include"
           : "omit",
+      referrerPolicy: "no-referrer",
     });
     return await readExportImageResponse(response, controller.signal);
   } catch (error) {

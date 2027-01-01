@@ -31,7 +31,7 @@ const createFixture = ({ cachedIndex = null, fetchError = null, data = null } = 
     getStrictConversationIdCandidates: () => ["conv-1"],
     fetchConversationByIdCandidates: async () => {
       if (fetchError) throw fetchError;
-      return { data, conversationId: "conv-1", captured: false };
+      return { data, conversationId: "conv-1" };
     },
     normalizeConversationApiResponse: (payload, options) => ({
       messages: [{ id: "m1", role: "user", text: "hello" }],
@@ -97,7 +97,7 @@ test("403 with a complete cached index still exports, and says it is cached", as
     cachedIndex: {
       status: "stale",
       updatedAt: 1700000000000,
-      dataSource: "captured-page-response",
+      dataSource: "conversation-api",
       messages: [
         { id: "m1", role: "user", text: "a" },
         { id: "m2", role: "assistant", text: "b" },

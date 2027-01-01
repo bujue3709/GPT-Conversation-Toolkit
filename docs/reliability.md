@@ -1,26 +1,26 @@
-# 长会话与导出回归说明
+# Long-conversation and export regression notes
 
-## 为什么做这些改动
+## Why these changes were made
 
-这次改动来自日常使用中的几个问题：Edge 曾频繁关闭全部窗口，排查时观察到较高的内存占用和大量扩展资源活动；导出聊天时又发现图片缺失、等待过程没有反馈。后续实机验证还遇到了会话接口 403，以及页面只挂载少量消息时，时间线丢掉此前已取得的完整历史。
+These changes came from several everyday issues: Edge sometimes closed all windows, and investigation showed high memory use and heavy extension resource activity. Chat exports were missing images and showed no progress while waiting. Real-device testing also encountered conversation API 403 responses, and the timeline lost previously captured full history when the page mounted only a small subset of messages.
 
-目前能确认并复现的是扩展内的资源放大和功能缺陷，例如文字提取时克隆图片节点、缓存导出丢失图文顺序，以及取消后仍继续翻页。上述现象不能证明每次 Edge 崩溃或 ChatGPT 发送失败都由扩展引起。
+The resource amplification and functional defects inside the extension are reproducible; examples include cloning image nodes during text extraction, losing text/image ordering in cached exports, and continuing pagination after cancellation. These observations do not prove that every Edge crash or ChatGPT send failure was caused by the extension.
 
-## 现在的行为
+## Current behavior
 
-- **历史记录**：时间线、搜索和导出共用索引。首次捕获只有 3 条提问且仍有历史分页时，会继续读取完整历史；补全期间显示“载入中”，取得完整数据后再显示当前位置和总数。已有 47 条提问时，页面只挂载 6 条不会把完整索引缩成 6 条。
-- **更新顺序**：迟到的局部捕获不会打断完整读取，也不会降低已有完整索引的条数和完整性。局部索引或旧缓存会触发一次自动补全；失败后保留数据及其更新时间，显示“已载入 N 条”并提供重试，不循环请求。手动重试会绕过被动捕获缓存；切换分支时不拼接旧分支的尾部。
-- **切换会话**：优先使用 URL 中的会话 ID，避免 React 更新期间读取旧节点的 ID。导航会关闭导出弹窗，并在页面渲染后重新绑定消息区；旧路由迟到的请求结果不会写入新会话。
-- **读取失败**：优先请求当前站点的普通会话接口，随后有限尝试分页和兼容接口。单个接口的普通 403 不代表整个会话不可读；明确的 Cloudflare 验证挑战立即停止，429 使用共享冷却。已有缓存仍可导出，并显示时间与完整性；只有页面数据时，需主动选择导出已加载部分。
-- **图片与格式**：图片文件默认不打包。图片选项只作用于本次导出的消息；开启后，仅打包所选消息中包含的上传、生成、工具输出或正文图片链接，不会额外扫描未选中的消息。ZIP 含所选格式、这些图片与完整性清单；图文顺序在内存和持久化缓存中保持一致。单页 PNG 直接下载，多页 PNG 合成一个 ZIP，均交给浏览器下载管理器。
-- **取消任务**：关闭弹窗会取消导出。共享请求保留其他调用方的读取；最后一个调用方取消后，底层请求和分页一起停止。
-- **页面兼容**：搜索用 Range 高亮，不替换 React 管理的文本节点。不支持该 API 的浏览器保留消息外框提示。已停用的自动折叠不再注册全局点击监听或读取记忆；保留旧消息的恢复代码。
+- **History:** The timeline, search, and export share one index. The extension loads full history from its own isolated API requests; when more history pages exist it continues loading them. While completion is in progress it shows "loading…", and once complete it shows the current position and total. If 47 questions are already indexed and the page mounts only 6, the full index is not reduced to 6.
+- **Update ordering:** A stale cache triggers one automatic completion attempt; after failure, the data and its update time are retained, the UI shows "loaded N", and a retry is offered without looping requests. Switching branches does not append the tail of the old branch.
+- **Conversation switching:** The conversation ID from the URL is preferred, avoiding IDs read from stale nodes during React updates. Navigation closes the export modal and rebinds the message area after the page renders; late results from an old route are not written into the new conversation.
+- **Read failures:** The extension first requests the normal conversation endpoint for the current site, then tries pagination and compatible endpoints with bounded attempts. An ordinary 403 from a single endpoint does not mean the whole conversation is unreadable; an explicit Cloudflare challenge stops immediately, and 429 responses share a cooldown. Existing cache remains exportable and shows its timestamp and completeness; when only page data exists, exporting the loaded portion requires explicit confirmation.
+- **Images and formats:** Image files are not packaged by default. The image option applies only to messages included in the current export; when enabled, only uploaded, generated, tool-output, or body-image links in selected messages are packaged. Unselected messages are not scanned. The ZIP contains the selected format, those images, and a completeness manifest; text/image ordering remains consistent in memory and persisted cache. Single-page PNG downloads directly; multi-page PNGs are combined into one ZIP, both handed to the browser download manager.
+- **Cancellation:** Closing the modal cancels the export. Shared requests keep reading for other callers; once the last caller cancels, the underlying request and pagination stop together.
+- **Page compatibility:** Search uses Range highlights and does not replace React-managed text nodes. Browsers without that API retain message-outline hints. The disabled auto-collapse feature no longer registers global click listeners or reads remembered state; restoration code for legacy hidden messages is retained.
 
-资源阈值和归档结构见 [图片导出说明](./image-export.md)。图片并发下载保持在两张以内，ZIP 仍按顺序写入。被动会话捕获最多同时读取两个响应，并共享读取预算；超过限制时跳过捕获，宿主页面的原始响应继续正常读取。
+Resource thresholds and archive structure are documented in [Image export notes](./image-export.md). Concurrent image downloads stay at two or fewer, and the ZIP is still written sequentially. Page-world conversation capture was removed so same-page scripts cannot observe or replace exported data.
 
-跨世界消息校验发送窗口、来源和字段结构，目标源限定为当前站点。这些校验不提供对同一页面内其他脚本的身份认证。图片地址仅保留在运行时私有属性和本地扩展缓存中，不进入导出图片元数据；缓存中的签名地址仍可能过期。
+Cross-world message validation checks the sending window, origin, and field shape, with the target origin limited to the current site. The remaining page-world bridge only handles virtualizer scroll operations and carries no conversation data. Image URLs remain only in runtime-private properties and the local extension cache and do not enter exported image metadata; signed URLs in the cache may still expire. Conversation cache entries are bound to the verified account and cleared on sign-out or account mismatch; folder, collapse, and prompt records never fall back to page localStorage. The side panel talks only to the isolated content script; its lineage receipts use API data and its history search uses the signed-in ChatGPT tab.
 
-## 如何验证
+## How to verify
 
 ```bash
 npm ci
@@ -29,19 +29,19 @@ npm run test:browser
 npm run package
 ```
 
-单元测试覆盖分页完整性、共享请求取消、缓存往返、图文顺序、分支替换、迟到响应、47 条历史与 6 条 DOM 消息、403 缓存导出、来源校验及归档资源上限。浏览器测试在独立配置中加载实际扩展，拦截并注入合成会话和图片；覆盖首屏 3 条提问补齐至 47 条、读取失败后的局部提示与手动重试、UI 下载、原图字节、PNG 像素、MAIN 世界导航及消息区替换、搜索零文本节点修改、多页 PNG 单次下载、取消和临时文件清理。
+Unit tests cover pagination completeness, shared-request cancellation, account-bound cache access and clearing, text/image ordering, trusted image hosts, branch replacement, late responses, 47 history items with 6 DOM messages, cached export after 403, origin validation, response-lineage receipts/refusals, history-search mapping, and archive resource limits. Browser tests load the actual extension in an isolated profile, intercept requests, and inject synthetic conversations and images. They cover 47-question history pagination, failure and retry after read failure, UI downloads, original image bytes, PNG pixels, navigation and message-area replacement, zero text-node mutation during search, single-download multi-page PNG, cancellation, temporary-file cleanup, and side-panel conversation/lineage/export/prompt/history flows via `npm run test:sidepanel`.
 
-测试使用合成数据，未登录真实 ChatGPT 账号。线上接口和虚拟列表的变动，以及导出后偶发的红色发送错误，仍需在真实账号中验证，不能仅凭这些测试认定已经消除。
+Tests use synthetic data and do not sign in to a real ChatGPT account. Live API and virtualized-list changes, as well as occasional red send errors after export, still need validation on a real account and cannot be considered eliminated solely based on these tests.
 
-## 手动诊断
+## Manual diagnostics
 
-在开发者工具中，将控制台执行上下文切到本扩展，再执行：
+In developer tools, switch the console execution context to this extension, then run:
 
 ```js
-__CGPT_TOOLKIT_INDEX_DEBUG__.summary()       // 索引条数、完整性、更新时间
-__CGPT_TOOLKIT_INDEX_DEBUG__.requests()      // 请求类别、脱敏路径、状态与耗时
-__CGPT_TOOLKIT_INDEX_DEBUG__.cache()         // 本地索引的条数和时间
-__CGPT_TOOLKIT_INDEX_DEBUG__.reload()        // 主动重试，会重新发起请求
+__CGPT_TOOLKIT_INDEX_DEBUG__.summary()       // index count, completeness, update time
+__CGPT_TOOLKIT_INDEX_DEBUG__.requests()      // request categories, redacted paths, status, duration
+__CGPT_TOOLKIT_INDEX_DEBUG__.cache()         // local index count and timestamps
+__CGPT_TOOLKIT_INDEX_DEBUG__.reload()        // manual retry; issues new requests
 ```
 
-诊断摘要不包含聊天正文或认证凭据。报告问题时，说明会话类型、导出格式、是否包含图片，以及失败请求的状态即可；无需提供 Token 或带签名的图片地址。
+Diagnostic summaries do not contain chat content or authentication credentials. When reporting an issue, include the conversation type, export format, whether images were included, and the status of failed requests; no token or signed image URL is needed.

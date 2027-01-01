@@ -55,7 +55,7 @@ const ensureButtonVisible = (button) => {
 
   let needsAdjustment = false;
 
-  // 检查是否超出可视区域
+  // Check whether it exceeds the visible area
   if (rect.left < 0 || rect.right > viewportWidth ||
     rect.top < 0 || rect.bottom > viewportHeight) {
     needsAdjustment = true;
@@ -76,10 +76,6 @@ const getLanguageOptionsMarkup = () => {
     {
       value: "en",
       label: t("language.english"),
-    },
-    {
-      value: "zh-CN",
-      label: t("language.chinese"),
     },
   ];
 
@@ -250,7 +246,7 @@ const buildToolbar = () => {
     if (handler) handler();
   });
 
-  // 监听搜索输入框的回车事件
+  // Listen for Enter in the search input
   container.addEventListener("keydown", (event) => {
     const target = event.target;
     if (target.id === 'chatgpt-toolkit-search-input' && event.key === 'Enter') {
@@ -274,7 +270,7 @@ const buildMinimizedButton = () => {
 const applyMinimizedPosition = (button) => {
   const position = loadMinimizedPosition();
   if (!position) {
-    // 默认位置：右边缘
+    // Default position: right edge
     snapToEdge(button, false);
     return;
   }
@@ -284,11 +280,11 @@ const applyMinimizedPosition = (button) => {
   const buttonHeight = button.offsetHeight || 48;
   const margin = 16;
 
-  // 新格式：edge + top
+  // New format: edge + top
   if (position.edge && typeof position.top === "number") {
     let top = position.top;
 
-    // 确保 top 在可视区域内
+    // Ensure top stays within the visible area
     if (top < margin) {
       top = margin;
     } else if (top + buttonHeight > viewportHeight - margin) {
@@ -307,19 +303,19 @@ const applyMinimizedPosition = (button) => {
     return;
   }
 
-  // 兼容旧格式：left + top（迁移到新格式）
+  // Compatibility with old format: left + top (migrated to new format)
   if (typeof position.left === "number" && typeof position.top === "number") {
     let top = position.top;
 
-    // 确保 top 在可视区域内
+    // Ensure top stays within the visible area
     if (top < margin) {
       top = margin;
     } else if (top + buttonHeight > viewportHeight - margin) {
       top = viewportHeight - buttonHeight - margin;
     }
 
-    // 判断应该贴哪个边
-    const centerX = position.left + 24; // 按钮宽度的一半
+    // Determine which edge to snap to
+    const centerX = position.left + 24; // Half of the button width
     const edge = centerX <= viewportWidth / 2 ? 'left' : 'right';
 
     if (edge === 'left') {
@@ -332,7 +328,7 @@ const applyMinimizedPosition = (button) => {
     button.style.top = `${top}px`;
     button.style.bottom = 'auto';
 
-    // 保存为新格式
+    // Save in the new format
     saveMinimizedPosition({ edge, top });
   }
 };
@@ -396,7 +392,7 @@ const clampFloatingButtonPosition = (left, top, width, height) => {
 };
 
 const enableDrag = (button) => {
-  const DRAG_THRESHOLD = 5; // 拖拽阈值：超过5px才判定为拖拽
+  const DRAG_THRESHOLD = 5; // Drag threshold: movement beyond 5px counts as a drag
   let isDragging = false;
   let moved = false;
   let suppressClick = false;
@@ -422,13 +418,13 @@ const enableDrag = (button) => {
     const deltaX = event.clientX - startX;
     const deltaY = event.clientY - startY;
 
-    // 只有超过阈值才判定为拖拽
+    // Count as a drag only after passing the threshold
     if (!moved) {
       const distanceSquared = deltaX * deltaX + deltaY * deltaY;
       if (distanceSquared < DRAG_THRESHOLD * DRAG_THRESHOLD) {
-        return; // 未超过阈值，不算拖拽
+        return; // Not beyond the threshold; not a drag
       }
-      moved = true; // 超过阈值，标记为拖拽
+      moved = true; // Past the threshold; mark as dragged
       suppressClick = true;
       minimizedButtonState.dragging = true;
       button.classList.add("is-dragging");
@@ -468,7 +464,7 @@ const enableDrag = (button) => {
     button.style.pointerEvents = "";
     document.documentElement.style.userSelect = "";
 
-    // 只有实际拖动了才贴合边缘
+    // Snap to an edge only after an actual drag
     if (moved) {
       applySnappedFloatingButtonPlacement(
         button,
@@ -746,4 +742,4 @@ const openSettingsModal = () => {
 };
 
 
-// 标志位：避免重复添加 resize 监听器
+// Flag to avoid adding duplicate resize listeners

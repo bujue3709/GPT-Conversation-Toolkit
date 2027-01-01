@@ -100,7 +100,7 @@ const state = {
     issues: [],
   },
   domAdapterHealthSignature: "",
-  // 搜索相关状态
+  // Search-related state
   searchQuery: '',
   searchMatches: [],
   currentMatchIndex: -1,

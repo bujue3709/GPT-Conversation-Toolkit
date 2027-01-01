@@ -625,8 +625,8 @@ if (!window[TOOLKIT_BOOTSTRAP_FLAG]) {
       window.dispatchEvent(new Event(TOOLKIT_ROUTE_EVENT));
     };
 
-    // Native navigation events are visible across extension worlds. The MAIN
-    // capture script supplies history notifications on older browsers.
+    // Native navigation events are available in the isolated content-script
+    // world without any page-world helper.
     window.navigation?.addEventListener("currententrychange", emitRouteChange);
     window.navigation?.addEventListener("navigatesuccess", emitRouteChange);
 

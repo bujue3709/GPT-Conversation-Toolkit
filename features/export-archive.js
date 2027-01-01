@@ -5,6 +5,12 @@ const EXPORT_ZIP_LIMIT = 2 * 1024 * 1024 * 1024;
 // How many images may download at the same time. The ZIP writer stays serial;
 // only the network fetches overlap.
 const EXPORT_IMAGE_CONCURRENCY = 2;
+const EXPORT_PREVIEW_DIR_PREFIX = "chatgpt-toolkit-export-";
+const EXPORT_PREVIEW_MARKER_FILE = "toolkit-owner.json";
+const EXPORT_PREVIEW_OWNER = "chatgpt-conversation-toolkit";
+const EXPORT_PREVIEW_STALE_MS = 24 * 60 * 60 * 1000;
+const EXPORT_PREVIEW_DIR_PATTERN =
+  /^chatgpt-toolkit-export-(\d+)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const createExportArchiveSink = async (filename) => {
   // Use the browser download manager, preserving its directory and download history.
@@ -85,20 +91,72 @@ const createExportZipWriter = (sink, signal) => {
   };
 };
 
-const createExportPreviewStore = async () => {
-  let root, directory, directoryName;
+const cleanupAbandonedExportPreviewDirectories = async (existingRoot = null) => {
+  if (!existingRoot && (typeof navigator === "undefined" || !navigator.storage?.getDirectory)) {
+    return;
+  }
+  let root = existingRoot;
   try {
-    root = await navigator.storage.getDirectory();
-    // Only remove our own abandoned export folders, never site-owned files.
-    for await (const [name] of root.entries()) {
-      const match = /^chatgpt-toolkit-export-(\d+)-/.exec(name);
-      if (match && Date.now() - Number(match[1]) > 86400000) {
-        await root.removeEntry(name, { recursive: true });
+    if (!root) {
+      root = await navigator.storage.getDirectory();
+    }
+    for await (const [name, handle] of root.entries()) {
+      if (handle?.kind !== "directory" || !name.startsWith(EXPORT_PREVIEW_DIR_PREFIX)) {
+        continue;
+      }
+      const match = EXPORT_PREVIEW_DIR_PATTERN.exec(name);
+      if (!match || Date.now() - Number(match[1]) <= EXPORT_PREVIEW_STALE_MS) {
+        continue;
+      }
+      try {
+        const markerHandle = await handle.getFileHandle(EXPORT_PREVIEW_MARKER_FILE);
+        const marker = JSON.parse(await (await markerHandle.getFile()).text());
+        if (marker?.owner === EXPORT_PREVIEW_OWNER && marker?.directory === name) {
+          await root.removeEntry(name, { recursive: true });
+        }
+      } catch (error) {
+        // Never delete a directory without a verified ownership marker.
       }
     }
-    directoryName = `chatgpt-toolkit-export-${Date.now()}-${crypto.randomUUID()}`;
+  } catch (error) {
+    // Best-effort cleanup; export will still work if OPFS is unavailable.
+  }
+};
+
+if (typeof navigator !== "undefined" && navigator.storage?.getDirectory) {
+  void cleanupAbandonedExportPreviewDirectories();
+}
+
+const createExportPreviewStore = async () => {
+  let root = null;
+  let directory = null;
+  let directoryName = "";
+  try {
+    root = await navigator.storage.getDirectory();
+    await cleanupAbandonedExportPreviewDirectories(root);
+    directoryName = `${EXPORT_PREVIEW_DIR_PREFIX}${Date.now()}-${crypto.randomUUID()}`;
     directory = await root.getDirectoryHandle(directoryName, { create: true });
+    const markerHandle = await directory.getFileHandle(EXPORT_PREVIEW_MARKER_FILE, {
+      create: true,
+    });
+    const writer = await markerHandle.createWritable();
+    try {
+      await writer.write(
+        JSON.stringify({
+          owner: EXPORT_PREVIEW_OWNER,
+          directory: directoryName,
+          createdAt: Date.now(),
+        }),
+      );
+      await writer.close();
+    } catch (error) {
+      await writer.abort().catch(() => {});
+      throw error;
+    }
   } catch {
+    if (directory && root && directoryName) {
+      await root.removeEntry(directoryName, { recursive: true }).catch(() => {});
+    }
     directory = null;
   }
   const blobs = new Map();
@@ -129,7 +187,7 @@ const createExportPreviewStore = async () => {
     async close() {
       blobs.clear();
       retainedBytes = 0;
-      if (directory)
+      if (directory && root && directoryName)
         await root
           .removeEntry(directoryName, { recursive: true })
           .catch(() => {});
