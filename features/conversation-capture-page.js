@@ -121,7 +121,9 @@
   };
 
   const originalFetch = window.fetch;
-  if (typeof originalFetch === "function") {
+  const captureFetch = typeof document === "undefined" ||
+    document.currentScript?.dataset?.captureFetch !== "off";
+  if (captureFetch && typeof originalFetch === "function") {
     window.fetch = async function patchedFetch(...args) {
       const response = await originalFetch.apply(this, args);
       const requestUrl =

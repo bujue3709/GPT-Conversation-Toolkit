@@ -86,7 +86,10 @@ const getExportSelectionModal = () => document.getElementById(EXPORT_SELECTION_M
  */
 const buildExportSelectionAccessDetail = (error) => {
   if (typeof getConversationAccessStatus !== "function") return "";
-  const access = getConversationAccessStatus() || {};
+  const recent = error?.status === 429 && typeof getExportApiDiagnostics === "function"
+    ? getExportApiDiagnostics().reverse().find(entry => entry.status === 429 && entry.outcome === "rate-limited")
+    : null;
+  const access = recent || getConversationAccessStatus() || {};
   const status = Number(access.status) || Number(error?.status) || 0;
   const path = access.path || "";
   if (!status && !path) return "";
@@ -507,6 +510,11 @@ const loadExportSelectionData = async (options = {}) => {
       updateStatus: false,
       signal: controller.signal,
       allowPartial: options.allowPartial === true,
+      onExportProgress: (message) => {
+        if (!exportSelectionState.isOpen || token !== exportSelectionState.loadToken) return;
+        const line = getExportSelectionModal()?.querySelector(".chatgpt-toolkit-export-loading");
+        if (line) line.textContent = message;
+      },
     });
     if (!exportSelectionState.isOpen || token !== exportSelectionState.loadToken) {
       return;

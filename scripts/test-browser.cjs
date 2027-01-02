@@ -206,6 +206,41 @@ const conversation = {
       await icon.screenshot({ path: path.join(output, `icon-${theme}.png`) });
       await icon.click();
     }
+    {
+      // A real toolbar click opens the extension page. Simulate one denied file
+      // and verify that the transcript survives without another file request.
+      const assetPattern = "https://chatgpt.com/backend-api/files/download/**";
+      let assetAttempts = 0;
+      const denyFile = route => {
+        assetAttempts++;
+        return route.fulfill({ status: 403, body: "" });
+      };
+      await page.route(assetPattern, denyFile);
+      const exportTab = context.waitForEvent("page");
+      await toolbar.locator('[data-action="codex-export"]').click();
+      const review = await exportTab;
+      review.on("pageerror", error => errors.push(error.message));
+      const download = await review.waitForEvent("download", { timeout: 20000 });
+      const archive = fflate.unzipSync(fs.readFileSync(await download.path()));
+      const readEntry = name => fflate.strFromU8(archive[name]);
+      const details = JSON.parse(readEntry("Manifest.json"));
+      assert.equal(assetAttempts, 1);
+      // The visible tool image has a message of its own, without hidden tool text.
+      assert.equal(details.counts.messages, fixtureMessages.length);
+      assert.equal(details.counts.turns, 2);
+      assert.ok(!readEntry("Conversation.json").includes("hidden tool text"));
+      assert.equal(details.matchedReads, 2);
+      assert.equal(details.assets[0].reason, "HTTP 403");
+      assert.equal(details.assets[1].reason, "Skipped after HTTP 403");
+      assert.equal(details.review.sections.map(s => readEntry(s.file)).join(""), readEntry("Conversation.md"));
+      await review.locator("#copyReview").waitFor();
+      const request = await review.locator("#requestText").inputValue();
+      assert.ok(request.includes(download.suggestedFilename()));
+      assert.ok(!request.includes("Please inspect this image."));
+      await review.close();
+      await page.unroute(assetPattern, denyFile);
+      await page.bringToFront();
+    }
     const project = toolbar.locator("a.chatgpt-toolkit-cta-btn");
     const language = page.locator("#chatgpt-toolkit-settings-modal #chatgpt-toolkit-language-select");
     assert.equal(await toolbar.locator(".chatgpt-toolkit-header + [role=status] + .chatgpt-toolkit-actions").count(), 1);

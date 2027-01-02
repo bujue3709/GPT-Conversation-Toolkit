@@ -56,6 +56,7 @@
         "features/timeline.js",
         "features/prompt-library.js",
         "features/collapse.js",
+        "codex/reader.js",
         "ui/toolbar.js",
         "contentScript.js"
       ],

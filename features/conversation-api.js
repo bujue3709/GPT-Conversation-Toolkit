@@ -712,6 +712,13 @@ const fetchJsonWithTimeout = async (url, options = {}) => {
     }
 
     const authenticatedHeaders = await getAuthenticatedExportApiHeaders(url, fetchInit.headers || {});
+    // A session request can have started a new cooldown while headers were prepared.
+    const pendingWait = getConversationApiCooldownRemainingMs();
+    if (pendingWait > 0) {
+      throw new ExportApiError("RATE_LIMITED", "Waiting for ChatGPT.", {
+        status: 429, fallbackAllowed: false, details: { retryAfterMs: pendingWait },
+      });
+    }
     const response = await fetch(url, {
       credentials: "include",
       cache: "no-store",
@@ -864,13 +871,62 @@ const fetchJsonWithTimeout = async (url, options = {}) => {
   }
 };
 
+// Pace explicit exports only. Keep each page in the existing
+// pagination loop until the request succeeds, fails or the dialog closes.
+const pauseExportRead = (ms, signal) => new Promise((resolve, reject) => {
+  const cancel = () => {
+    clearTimeout(timer);
+    reject(new ExportApiError("CANCELLED", "Export cancelled.", { fallbackAllowed: false }));
+  };
+  const timer = setTimeout(() => {
+    signal?.removeEventListener("abort", cancel);
+    resolve();
+  }, ms);
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener("abort", cancel, { once: true });
+});
+
+const readExportPage = async (options, page, url, init) => {
+  if (typeof options.onExportProgress !== "function") return fetchJsonWithTimeout(url, init);
+  const report = options.onExportProgress;
+  const signal = init.signal;
+  const label = page > 0 ? "page " + page : "conversation";
+  if (page > 0) await pauseExportRead(2000, signal);
+  let nextWait = getConversationApiCooldownRemainingMs();
+  for (let attempt = 0; ; attempt++) {
+    if (nextWait > 0) {
+      if (nextWait >= 600000) {
+        throw new ExportApiError("RATE_LIMITED", "Long cooldown. Try later.", {
+          status: 429, fallbackAllowed: false, details: { retryAfterMs: nextWait }
+        });
+      }
+      const delay = nextWait + 1500;
+      report("ChatGPT requested a pause. Resuming " + label + " in " +
+        Math.ceil(delay / 1000) + "s. Keep this tab open.");
+      await pauseExportRead(delay, signal);
+    }
+    if (signal?.aborted) throw new ExportApiError("CANCELLED", "Export cancelled.", { fallbackAllowed: false });
+    if (isConversationAccessBlocked(init.conversationId)) {
+      throw new ExportApiError("ACCESS_BLOCKED", "Access unavailable.", { fallbackAllowed: false });
+    }
+    report("Loading " + label + "… Keep this tab open.");
+    try {
+      return await fetchJsonWithTimeout(url, { ...init, timeoutMs: init.timeoutMs ?? 90000 });
+    } catch (error) {
+      if (error.code !== "RATE_LIMITED" || error.details?.challenge || attempt >= 3) throw error;
+      nextWait = Math.max(30000 * (2 ** attempt), getConversationApiCooldownRemainingMs(),
+        error.details?.retryAfterMs || 0);
+    }
+  }
+};
+
 const fetchPaginatedConversationById = async (conversationId, options = {}) => {
   const origins = [window.location.origin];
   let lastError = null;
 
   for (const origin of origins) {
     try {
-      const firstResponse = await fetchJsonWithTimeout(
+      const firstResponse = await readExportPage(options, 1,
         getPaginatedConversationApiUrl(origin, conversationId),
         {
           timeoutMs: options.timeoutMs,
@@ -906,7 +962,7 @@ const fetchPaginatedConversationById = async (conversationId, options = {}) => {
         }
         seenCursors.add(cursor);
 
-        const pageResponse = await fetchJsonWithTimeout(
+        const pageResponse = await readExportPage(options, pageCount + 1,
           getPaginatedConversationApiUrl(origin, conversationId, cursor),
           {
             timeoutMs: options.timeoutMs,
@@ -1030,7 +1086,7 @@ const fetchConversationById = async (conversationId, options = {}) => {
     let authRetried = false;
     for (let attempt = 0; attempt <= retryCount; attempt += 1) {
       try {
-        const response = await fetchJsonWithTimeout(url, {
+        const response = await readExportPage(options, 0, url, {
           timeoutMs: options.timeoutMs,
           signal: options.signal,
           category,
@@ -1193,6 +1249,7 @@ const fetchConversationByIdCandidatesInternal = async (candidates, options = {})
 const getConversationRequestKey = (candidates, options = {}) =>
   [
     candidates.join(","),
+    options.onExportProgress ? "interactive-export" : "normal",
     options.fullConversationOnly ? "full" : options.legacyOnly ? "legacy" : "any",
     options.timeoutMs ?? EXPORT_API_TIMEOUT_MS,
     options.retries ?? EXPORT_API_RETRY_COUNT,

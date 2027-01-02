@@ -12,6 +12,16 @@ function add(relative) {
 }
 for (const entry of [
   "manifest.json",
+  "codex/export.html",
+  "codex/export.css",
+  "codex/export.js",
+  "codex/handoff.js",
+  "codex/package.js",
+  "codex/reader.js",
+  "codex/review.py",
+  "codex/saved.html",
+  "codex/saved.js",
+  "docs/codex-export.md",
   "styles.css",
   "core",
   "utils",

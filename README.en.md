@@ -8,6 +8,8 @@ Current active maintainer: `bujue3709` (primary / sole active maintainer)
 
 Current version: `v1.4.9`
 
+[Export to Codex](./docs/codex-export.md) creates a local ZIP with an indexed transcript, available attachments and a copyable request for a read-only project review.
+
 ## What's New in v1.4.9 (2026-12-23)
 
 - **A cleaner control panel.** The status now sits below the title in place of the subtitle. The language selector moved to Settings. A single rotating link in the footer opens the GitHub project page.

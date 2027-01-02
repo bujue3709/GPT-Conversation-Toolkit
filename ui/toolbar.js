@@ -122,6 +122,11 @@ const refreshToolbarLocalization = () => {
     exportButton.textContent = t("toolbar.export");
   }
 
+  const codexButton = toolbar.querySelector('[data-action="codex-export"]');
+  if (codexButton instanceof HTMLButtonElement) {
+    codexButton.textContent = t("toolbar.codexExport");
+  }
+
   const promptButton = toolbar.querySelector('[data-action="prompt-library"]');
   if (promptButton instanceof HTMLButtonElement) {
     promptButton.textContent = t("toolbar.promptLibrary");
@@ -183,6 +188,9 @@ const buildToolbar = () => {
       <button type="button" class="chatgpt-toolkit-button primary" data-action="export">
         ${tHtml("toolbar.export")}
       </button>
+      <button type="button" class="chatgpt-toolkit-button" data-action="codex-export">
+        ${tHtml("toolbar.codexExport")}
+      </button>
       <button type="button" class="chatgpt-toolkit-button" data-action="prompt-library">
         ${tHtml("toolbar.promptLibrary")}
       </button>
@@ -234,6 +242,7 @@ const buildToolbar = () => {
 
     const actionHandlers = {
       minimize: () => minimizeToolbar(),
+      "codex-export": () => { if (event.isTrusted) void codexReader.open(container); },
       export: () => void openExportSelectionModal(),
       "prompt-library": () => void openPromptModal(),
       "timeline-toggle": () => toggleTimelineVisibility(),
@@ -539,6 +548,7 @@ const attachToolbar = () => {
 const SETTINGS_MODAL_ID = "chatgpt-toolkit-settings-modal";
 const SETTINGS_INPUT_IDS = Object.freeze({
   hideToolbarIcon: "toolkit-setting-hideToolbarIcon",
+  disableFetchCapture: "toolkit-setting-disableFetchCapture",
   exportFormat: "toolkit-setting-exportFormat",
   exportRole: "toolkit-setting-exportRole",
   latexCopyFormat: "toolkit-setting-latexCopyFormat",
@@ -579,6 +589,7 @@ const readSettingsInputValue = (id) => {
 const readSettingsDraft = () => {
   const draft = {
     hideToolbarIcon: document.getElementById(SETTINGS_INPUT_IDS.hideToolbarIcon)?.checked,
+    disableFetchCapture: document.getElementById(SETTINGS_INPUT_IDS.disableFetchCapture)?.checked,
     exportFormat: readSettingsInputValue(SETTINGS_INPUT_IDS.exportFormat),
     exportRole: readSettingsInputValue(SETTINGS_INPUT_IDS.exportRole),
     latexCopyFormat: readSettingsInputValue(SETTINGS_INPUT_IDS.latexCopyFormat),
@@ -606,6 +617,10 @@ const renderSettingsModal = (modal, draftConfig = null) => {
             ${tHtml("settings.hideIcon")}
           </label>
           <p class="chatgpt-toolkit-form-desc">${tHtml("settings.hideIconHint")}</p>
+          <label class="chatgpt-toolkit-form-label">
+            <input type="checkbox" id="${SETTINGS_INPUT_IDS.disableFetchCapture}"${config.disableFetchCapture ? " checked" : ""}>
+            ${tHtml("settings.disableFetchCapture")}
+          </label>
         </div>
         <div class="chatgpt-toolkit-form-group">
           <label class="chatgpt-toolkit-form-label" for="chatgpt-toolkit-language-select">${tHtml("language.label")}</label>

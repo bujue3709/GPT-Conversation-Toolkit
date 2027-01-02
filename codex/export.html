@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Export to Codex</title>
+  <link rel="stylesheet" href="export.css" />
+  <main>
+    <header><span class="icon" aria-hidden="true">↘</span> Conversation Toolkit</header>
+    <h1 id="title">Export to Codex</h1>
+    <p id="note">Keep this tab and your ChatGPT conversation open until the ZIP is ready.</p>
+    <section>
+      <div class="line">
+        <strong id="phase">Reading the conversation</strong><button id="stop">Cancel</button>
+      </div>
+      <progress id="bar"></progress>
+      <div id="status" role="status" aria-live="polite">Connecting to your chat…</div>
+      <div class="stats" hidden id="counts">
+        <div><b id="turns"></b>Turns</div>
+        <div><b id="messages"></b>Messages</div>
+        <div><b id="saved"></b>Files saved</div>
+        <div><b id="unavailable"></b>Missing</div>
+      </div>
+      <div class="buttons">
+        <a id="download" hidden>Download ZIP</a>
+        <button id="text" hidden>Text only</button>
+        <button id="retry" hidden>Retry export</button>
+      </div>
+    </section>
+    <section id="handoff" hidden>
+      <div class="line">
+        <h2>Continue in Codex</h2>
+        <button class="primary" id="copyReview">Copy for Codex</button>
+      </div>
+      <p id="copyStatus" role="status" aria-live="polite"></p>
+      <details id="preview">
+        <summary>Review request</summary>
+        <textarea id="requestText" readonly rows="9" aria-label="Codex review request"></textarea>
+      </details>
+    </section>
+    <section id="files" hidden>
+      <h2>Missing files</h2>
+      <p id="reason"></p>
+      <p>
+        Choose local originals to include in a new ZIP. Only files you select are used. Nothing is
+        uploaded.
+      </p>
+      <button id="match">Match by filename</button>
+      <button class="primary" id="rebuild" disabled>Rebuild ZIP</button>
+      <ol id="missing"></ol>
+    </section>
+    <section>
+      <div class="line">
+        <strong id="folder">Chrome downloads</strong><button id="choose">Choose folder</button>
+      </div>
+      <p id="destination">
+        Choose a folder for this conversation on this computer. Chrome may ask you to renew
+        permission.
+      </p>
+      <button id="forget" hidden>Use downloads instead</button>
+    </section>
+    <footer>
+      <a href="saved.html" target="_blank" rel="noopener">Continue a saved ZIP</a>
+      <p>
+        Downloaded attachments are cached in this extension for retries. Unused entries expire after
+        24 hours and are removed on the next export.
+      </p>
+      Click Export to Codex again in the same chat to resume.
+      <button id="clear">Clear saved files</button>
+    </footer>
+  </main>
+  <script src="../vendor/fflate.js"></script>
+  <script src="package.js"></script>
+  <script src="handoff.js"></script>
+  <script src="export.js"></script>
+</html>

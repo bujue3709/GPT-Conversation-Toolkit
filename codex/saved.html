@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'"
+  />
+  <title>Continue a saved ZIP in Codex</title>
+  <link rel="stylesheet" href="export.css" />
+  <main>
+    <header><span class="icon" aria-hidden="true">↘</span> Conversation Toolkit</header>
+    <h1>Continue a saved ZIP</h1>
+    <p>
+      Use an existing full review export on this computer. This page uses only the filename. The
+      conversation stays in the ZIP until you send the request to Codex.
+    </p>
+    <section>
+      <label for="archive"><strong>Choose a CONTINUE_ ZIP</strong></label>
+      <p><input type="file" id="archive" accept=".zip" /></p>
+      <label><input id="custom" type="checkbox" /> My ZIP is outside Downloads</label>
+      <p id="problem" role="alert" hidden></p>
+    </section>
+    <section id="handoff" hidden>
+      <div class="line">
+        <h2>Continue in Codex</h2>
+        <button class="primary" id="copyReview">Copy for Codex</button>
+      </div>
+      <p id="copyStatus" role="status" aria-live="polite"></p>
+      <details id="preview">
+        <summary>Review request</summary>
+        <textarea id="requestText" readonly rows="9" aria-label="Codex review request"></textarea>
+      </details>
+    </section>
+    <footer>
+      Codex will be asked to read every section, check the current project and report gaps. A long
+      review can use significant quota.
+    </footer>
+  </main>
+  <script src="handoff.js"></script>
+  <script src="saved.js"></script>
+</html>
