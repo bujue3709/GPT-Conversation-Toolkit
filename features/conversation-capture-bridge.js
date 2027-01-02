@@ -207,6 +207,13 @@
 
     const script = document.createElement("script");
     script.id = "chatgpt-toolkit-conversation-capture-page";
+    // The bridge runs at document_start, before core/state.js loads.
+    try {
+      const config = JSON.parse(localStorage.getItem("chatgpt-toolkit-config-v2"));
+      if (config?.disableFetchCapture === true) script.dataset.captureFetch = "off";
+    } catch {
+      // Keep normal capture when storage is unavailable.
+    }
     script.src = chrome.runtime.getURL(PAGE_SCRIPT_PATH);
     script.async = false;
     script.onload = () => script.remove();

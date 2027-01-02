@@ -53,6 +53,7 @@ const prepareConversationExportPayload = async (options = {}) => {
       const response = await fetchConversationByIdCandidates(conversationIdCandidates, {
         timeoutMs: options.timeoutMs,
         retries: options.retries,
+        onExportProgress: options.onExportProgress,
         signal: options.signal,
       });
       const payload = normalizeConversationApiResponse(response.data, {

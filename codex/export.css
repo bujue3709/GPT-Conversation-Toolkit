@@ -1,0 +1,180 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(white, #1e2626);
+  --ink: light-dark(#152526, #f1f3ed);
+  --soft: light-dark(#526362, #a8bdb8);
+  --line: light-dark(#d9e3df, #374947);
+  --accent: light-dark(#00705c, #83e8c0);
+}
+body {
+  margin: 0;
+  background: light-dark(#f4f7f4, #121a1a);
+  color: var(--ink);
+  font:
+    15px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
+}
+main {
+  width: min(675px, 92%);
+  margin: 7vh auto;
+  padding-bottom: 48px;
+}
+header,
+.line,
+.buttons,
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header {
+  font-weight: 600;
+}
+.icon {
+  background: #0d705b;
+  color: #fff;
+  line-height: 32px;
+  width: 32px;
+  text-align: center;
+  border-radius: 9px;
+  font-size: 22px;
+}
+small {
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  color: var(--soft);
+}
+h1 {
+  font-size: clamp(26px, 5vw, 38px);
+  line-height: 1.16;
+  letter-spacing: -1px;
+  margin: 32px 0 8px;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 18px;
+  margin: 0;
+}
+p {
+  color: var(--soft);
+  margin: 6px 0 14px;
+}
+p:last-child {
+  margin-bottom: 0;
+}
+section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+  margin: 20px 0;
+}
+.line {
+  justify-content: space-between;
+}
+button,
+a {
+  display: inline-block;
+  font: inherit;
+  font-weight: 550;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 7px 14px;
+}
+button:hover,
+a:hover {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+a,
+.primary {
+  background: #006853;
+  color: white;
+  border-color: #006853;
+}
+progress {
+  accent-color: var(--accent);
+  width: 100%;
+  margin: 16px 0 8px;
+  height: 10px;
+}
+#status,
+footer,
+li {
+  font-size: 13px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.stats {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 14px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.stats div {
+  flex: 1;
+  min-width: 75px;
+}
+b {
+  display: block;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-weight: 600;
+}
+.buttons:has(> :not([hidden])) {
+  margin-top: 20px;
+}
+ol {
+  max-height: 315px;
+  overflow: auto;
+  padding-left: 28px;
+}
+li {
+  padding: 9px;
+  border-bottom: 1px solid var(--line);
+}
+li button,
+footer button {
+  margin-left: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+[hidden] {
+  display: none !important;
+}
+#handoff p {
+  margin-top: 12px;
+}
+summary {
+  font-size: 14px;
+  cursor: pointer;
+}
+textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+  margin-top: 10px;
+  border-radius: 8px;
+  padding: 12px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+}

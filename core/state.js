@@ -82,6 +82,7 @@ const state = {
   isCollapsed: false,
   isMinimized: false,
   hideToolbarIcon: false,
+  disableFetchCapture: false,
   keepLatest: 20,
   collapsedNodes: [],
   conversationKey: null,
@@ -268,6 +269,7 @@ const normalizeToolkitConfigInteger = (value, fallback, limits) => {
 
 const normalizeToolkitConfig = (config = {}) => ({
   hideToolbarIcon: config.hideToolbarIcon === true,
+  disableFetchCapture: config.disableFetchCapture === true,
   exportImages: config.exportImages === true,
   keepLatest: normalizeToolkitConfigInteger(
     config.keepLatest,
@@ -309,6 +311,7 @@ const normalizeToolkitConfig = (config = {}) => ({
 const applyToolkitConfig = (config = {}) => {
   const normalized = normalizeToolkitConfig(config);
   state.hideToolbarIcon = normalized.hideToolbarIcon;
+  state.disableFetchCapture = normalized.disableFetchCapture;
   state.keepLatest = normalized.keepLatest;
   COLLAPSE_AUTO_REOPTIMIZE_BUFFER = normalized.autoReoptimizeBuffer;
   TIMELINE_VISIBLE_NODE_CAPACITY = normalized.timelineVisibleNodeCapacity;
@@ -325,6 +328,7 @@ const applyToolkitConfig = (config = {}) => {
 const getToolkitConfig = () =>
   normalizeToolkitConfig({
     hideToolbarIcon: state.hideToolbarIcon,
+    disableFetchCapture: state.disableFetchCapture,
     keepLatest: state.keepLatest,
     autoReoptimizeBuffer: COLLAPSE_AUTO_REOPTIMIZE_BUFFER,
     timelineVisibleNodeCapacity: TIMELINE_VISIBLE_NODE_CAPACITY,
